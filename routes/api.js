@@ -8,7 +8,7 @@ const BotScript = require('../models/BotScript');
 const EggAvailability = require('../models/EggAvailability');
 const sendEmail = require('../utils/email');
 const { requireAuth, requireAdmin, isAdminUser } = require('../middleware/auth');
-const { createServerFromPackage, isValidGitUrl, buildStartupCommand } = require('../utils/serverHelper');
+const { createServerFromPackage, getFirstAvailableAllocation, isValidGitUrl, buildStartupCommand } = require('../utils/serverHelper');
 const { writeAuditLog } = require('../utils/auditLog');
 const { normalizePanelBaseUrl } = require('../utils/panelUrl');
 const { fetchPterodactylEggs } = require('../utils/pterodactylEggs');
@@ -230,30 +230,6 @@ async function getFirstValidLocation() {
     console.error('Failed to fetch locations:', err.message);
     return null;
   }
-}
-
-async function getFirstAvailableAllocation() {
-  if (!appApi) return null;
-  try {
-    const nodesResponse = await appApi.get('/nodes?per_page=100');
-    const nodes = nodesResponse.data?.data || [];
-
-    for (const node of nodes) {
-      const nodeId = node?.attributes?.id;
-      if (!nodeId) continue;
-
-      const response = await appApi.get(`/nodes/${nodeId}/allocations?per_page=1000`);
-      const allocations = response.data?.data || [];
-      const firstUnassigned = allocations.find((allocation) => !allocation?.attributes?.assigned);
-      if (firstUnassigned?.attributes?.id) {
-        return Number(firstUnassigned.attributes.id);
-      }
-    }
-  } catch (err) {
-    console.warn('Failed to fetch available allocations:', err.message);
-  }
-
-  return null;
 }
 
 async function fetchPanelEggOptions() {
@@ -769,7 +745,13 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
       });
     }
 
-    const allocationId = await getFirstAvailableAllocation();
+    const allocationId = await getFirstAvailableAllocation(locationId);
+    if (!allocationId) {
+      return res.status(503).json({
+        success: false,
+        error: 'Hakuna allocation/port iliyo huru kwenye Pterodactyl location hii. Ongeza allocation kwenye node kisha ujaribu tena.'
+      });
+    }
     const pteroUserId = Number(resolvedPteroId);
     const panelUser = await appApi.get(`/users/${pteroUserId}`);
     if (!panelUser?.data?.attributes?.id) {
@@ -802,6 +784,7 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
         backups: 1,
         allocations: 1
       },
+      allocation: { default: allocationId },
       deploy: {
         locations: [locationId],
         dedicated_ip: false,
@@ -819,13 +802,6 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
 
     const payloads = [basePayload];
 
-    if (allocationId) {
-      payloads.push({
-        ...basePayload,
-        allocation: { default: allocationId }
-      });
-    }
-
     const fallbackPayload = {
       ...basePayload,
       deploy: {
@@ -834,9 +810,6 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
         port_range: []
       }
     };
-    if (allocationId) {
-      fallbackPayload.allocation = { default: allocationId };
-    }
     payloads.push(fallbackPayload);
 
     const minimalPayload = {
@@ -857,6 +830,7 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
         backups: 1,
         allocations: 1
       },
+      allocation: { default: allocationId },
       start_on_completion: true
     };
     if (syncedDockerImage) {
@@ -864,9 +838,6 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
     }
     if (syncedStartupCommand) {
       minimalPayload.startup = resolvedStartupCommand;
-    }
-    if (allocationId) {
-      minimalPayload.allocation = { default: allocationId };
     }
     payloads.push(minimalPayload);
 

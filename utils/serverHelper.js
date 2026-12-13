@@ -8,6 +8,7 @@ const EggAvailability = require('../models/EggAvailability');
 const sendEmail = require('./email');
 const { normalizePanelBaseUrl } = require('./panelUrl');
 const { fetchPterodactylEggs } = require('./pterodactylEggs');
+const { fetchPaginatedApplicationData } = require('./pterodactylPagination');
 
 const PTERODACTYL_URL = normalizePanelBaseUrl(process.env.PANEL_URL || process.env.PTERODACTYL_URL);
 const PTERODACTYL_APP_API_KEY = process.env.PANEL_API_KEY || process.env.PTERODACTYL_APP_API_KEY;
@@ -151,18 +152,18 @@ async function getFirstValidLocation() {
   }
 }
 
-async function getFirstAvailableAllocation() {
+async function getFirstAvailableAllocation(locationId) {
   if (!appApi) return null;
   try {
-    const nodesResponse = await appApi.get('/nodes?per_page=100');
-    const nodes = nodesResponse.data?.data || [];
+    const nodes = await fetchPaginatedApplicationData(appApi, '/nodes');
 
     for (const node of nodes) {
-      const nodeId = node?.attributes?.id;
+      const nodeAttrs = node?.attributes || {};
+      const nodeId = nodeAttrs.id;
       if (!nodeId) continue;
+      if (locationId && nodeAttrs.location_id && Number(nodeAttrs.location_id) !== Number(locationId)) continue;
 
-      const response = await appApi.get(`/nodes/${nodeId}/allocations?per_page=1000`);
-      const allocations = response.data?.data || [];
+      const allocations = await fetchPaginatedApplicationData(appApi, `/nodes/${nodeId}/allocations`);
       const firstUnassigned = allocations.find((allocation) => !allocation?.attributes?.assigned);
       if (firstUnassigned?.attributes?.id) {
         return Number(firstUnassigned.attributes.id);
@@ -314,7 +315,10 @@ async function createServerFromPackage(user, packageId, serverName, options = {}
     throw new Error('No valid locations available.');
   }
 
-  const allocationId = await getFirstAvailableAllocation();
+  const allocationId = await getFirstAvailableAllocation(locationId);
+  if (!allocationId) {
+    throw new Error('Hakuna allocation/port iliyo huru kwenye Pterodactyl location hii. Ongeza allocation kwenye node kisha ujaribu tena.');
+  }
   const requestedEggValue = options?.eggId ?? options?.egg ?? pkg.serverConfig?.eggId;
   const eggLookup = String(requestedEggValue ?? '').trim().toLowerCase();
   const aliasMap = { nodejs: '16', node: '16', python: '27', java: '28' };
@@ -375,6 +379,7 @@ async function createServerFromPackage(user, packageId, serverName, options = {}
       backups: pkg.specifications.backups || 1,
       allocations: 1
     },
+    allocation: { default: allocationId },
     deploy: {
       locations: [locationId],
       dedicated_ip: false,
@@ -390,13 +395,6 @@ async function createServerFromPackage(user, packageId, serverName, options = {}
 
   const payloads = [basePayload];
 
-  if (allocationId) {
-    payloads.push({
-      ...basePayload,
-      allocation: { default: allocationId }
-    });
-  }
-
   const fallbackPayload = {
     ...basePayload,
     deploy: {
@@ -405,9 +403,6 @@ async function createServerFromPackage(user, packageId, serverName, options = {}
       port_range: []
     }
   };
-  if (allocationId) {
-    fallbackPayload.allocation = { default: allocationId };
-  }
   payloads.push(fallbackPayload);
 
   const minimalPayload = {
@@ -421,14 +416,12 @@ async function createServerFromPackage(user, packageId, serverName, options = {}
       backups: pkg.specifications.backups || 1,
       allocations: 1
     },
+    allocation: { default: allocationId },
     start_on_completion: true,
     startup: botRepoStartup
   };
   if (resolvedDockerImage) {
     minimalPayload.docker_image = resolvedDockerImage;
-  }
-  if (allocationId) {
-    minimalPayload.allocation = { default: allocationId };
   }
   payloads.push(minimalPayload);
 
