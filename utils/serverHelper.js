@@ -169,10 +169,14 @@ async function getFirstAvailableAllocation() {
         return { id: Number(firstUnassigned.attributes.id), locationId };
       }
     }
+
+    return null;
   } catch (err) {
     console.warn('Failed to fetch available allocations:', err.message);
     const detail = err.response?.data?.errors?.[0]?.detail || err.response?.data?.message || err.message;
-    throw new Error(`Imeshindikana kusoma allocations za Pterodactyl: ${detail}`);
+    const error = new Error(`Imeshindikana kusoma allocations za Pterodactyl: ${detail}`);
+    error.statusCode = err.response?.status === 403 ? 503 : err.response?.status;
+    throw error;
   }
 
   return null;
@@ -314,7 +318,7 @@ async function createServerFromPackage(user, packageId, serverName, options = {}
 
   const allocation = await getFirstAvailableAllocation();
   if (!allocation) {
-    throw new Error('Hakuna allocation/port iliyo huru kwenye nodes za Pterodactyl. Hakikisha node ina allocations ambazo hazijatumika.');
+    throw new Error('Hakuna allocation/port huru kwenye Pterodactyl. Ongeza port range kwenye Admin > Nodes > Allocations; app itaisoma moja kwa moja server inayofuata.');
   }
   const { id: allocationId, locationId } = allocation;
   const requestedEggValue = options?.eggId ?? options?.egg ?? pkg.serverConfig?.eggId;

@@ -728,7 +728,7 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
     if (!allocation) {
       return res.status(503).json({
         success: false,
-        error: 'Hakuna allocation/port iliyo huru kwenye nodes za Pterodactyl. Hakikisha node ina allocations ambazo hazijatumika.'
+        error: 'Hakuna allocation/port huru kwenye Pterodactyl. Ongeza port range kwenye Admin > Nodes > Allocations; app itaisoma moja kwa moja server inayofuata.'
       });
     }
     const { id: allocationId, locationId } = allocation;
@@ -842,7 +842,7 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
       server: sanitizeServer(response.data)
     });
   } catch (err) {
-    const status = err.response?.status;
+    const status = err.statusCode || err.response?.status;
     const apiError = err.response?.data?.errors?.[0]?.detail || err.response?.data?.message || err.message;
     const message =
       status === 401 || status === 403

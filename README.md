@@ -224,6 +224,8 @@ SMSTAPSA_API_KEY=your-smstapsa-api-key
 
 `PANEL_ADMIN_API_KEY` must be a Client API key owned by a root administrator; it is required to list eggs through the Pterodactyl v2 Admin API. The Application API key remains in `PANEL_API_KEY` for user and server operations.
 
+Server creation reads node allocations directly from Pterodactyl and automatically uses an unassigned allocation. No allocation environment variables are required. If none are available, add a port range once in the Pterodactyl admin panel under Admin > Nodes > Allocations; the next server creation will sync and use it. The Application API key in `PANEL_API_KEY` needs permission to read nodes and allocations.
+
 After payment is confirmed by the provider API, webhook, or admin approval, the customer receives an SMS confirmation on the phone number used for that payment. Pending and failed payments do not trigger this SMS. Admins can also choose Email or SMS in the admin message composer; SMS requires `SMSTAPSA_API_KEY` (legacy `TAPSA_API_KEY` is also accepted) and a valid saved phone number.
 
 Configure the SMSTAPSA Delivery Webhook URL as `https://YOUR_DOMAIN/api/sms/delivery/SMSTAPSA_DELIVERY_WEBHOOK_TOKEN` in the SMSTAPSA dashboard. The route accepts `sms.delivery` reports and updates delivery status for payment confirmations by provider `messageId`. Keep the token private and rotate it if the callback URL is exposed.
