@@ -1680,8 +1680,18 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        const data = await res.json();
-        if (data.success && (data.data?.paymentUrl || data.data?.paymentInitiated)) {
+        const responseText = await res.text();
+        let data;
+        try {
+          data = responseText ? JSON.parse(responseText) : {};
+        } catch {
+          data = { success: false, message: responseText.trim() || `HTTP ${res.status} ${res.statusText}` };
+        }
+
+        if (!res.ok || !data.success) {
+          formMessage.textContent = `❌ Kosa: ${data.message || data.error || `HTTP ${res.status} ${res.statusText}`}`;
+          formMessage.className = 'text-red-400';
+        } else if (data.success && (data.data?.paymentUrl || data.data?.paymentInitiated)) {
           const paymentMessage = data.data?.paymentMessage || data.message || 'Malipo yameanzishwa. Endelea na mfumo wa USSD/mobile.';
           formMessage.textContent = paymentMessage;
           formMessage.className = 'text-emerald-400 font-bold';
@@ -1711,10 +1721,13 @@
           createForm.reset();
           setTimeout(() => { loadUser(); loadServers(); switchDashTab(null, 'my-servers'); }, 1500);
         } else {
-          formMessage.innerHTML = `<span class="text-red-400">❌ Kosa: ${data.message || data.error || 'Imeshindwa kuunda.'}</span>`;
+          formMessage.textContent = `❌ Kosa: ${data.message || data.error || 'Imeshindwa kuunda.'}`;
+          formMessage.className = 'text-red-400';
         }
       } catch (err) {
-        formMessage.innerHTML = '<span class="text-red-400">❌ Hitilafu wakati wa kutuma amri ya deploy.</span>';
+        console.error('Server deployment request failed:', err);
+        formMessage.textContent = `❌ Hitilafu ya deploy: ${err.message || 'Imeshindikana kuwasiliana na server.'}`;
+        formMessage.className = 'text-red-400';
       }
     });
 

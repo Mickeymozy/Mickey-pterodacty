@@ -152,8 +152,14 @@ app.get('/', requireAuth, (req, res) => {
 // 5. ERROR HANDLER
 // ============================================
 app.use((err, req, res, next) => {
-  console.error('❌ Server Error:', err.stack);
-  res.status(500).send('Something broke!');
+  const status = Number(err.statusCode || err.status) || 500;
+  console.error(`❌ Server Error [${req.method} ${req.path}]:`, err.stack || err);
+  if (res.headersSent) return next(err);
+
+  const message = status < 500 || !isProduction
+    ? err.message || 'Request failed.'
+    : 'Internal server error.';
+  res.status(status >= 400 && status < 600 ? status : 500).json({ success: false, message });
 });
 
 // ============================================
