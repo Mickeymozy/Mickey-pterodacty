@@ -22,6 +22,7 @@ const PTERODACTYL_URL = normalizePanelBaseUrl(process.env.PANEL_URL || process.e
 const PTERODACTYL_APP_API_KEY = process.env.PANEL_API_KEY || process.env.PTERODACTYL_APP_API_KEY;
 const appApi = PTERODACTYL_URL && PTERODACTYL_APP_API_KEY ? axios.create({ baseURL: `${PTERODACTYL_URL}/api/application`, headers: { Authorization: `Bearer ${PTERODACTYL_APP_API_KEY}`, 'Content-Type': 'application/json', Accept: 'application/json' }, timeout: 10000 }) : null;
 const { requireAdmin, ADMIN_EMAILS } = require('../middleware/auth');
+const { escapeHtml } = sendEmail;
 
 const authenticate = (req, res, next) => {
   if (!req.user) {
@@ -36,23 +37,25 @@ async function notifyUserAboutPayment(user, transaction, packageDoc, serverData)
   const serverName = serverData?.server?.name || serverData?.server?.identifier || 'server';
   const panelUrl = process.env.PTERODACTYL_URL || 'N/A';
   const accessDetails = serverData?.access || {};
+  const safeDownloadUrl = /^https?:\/\//i.test(accessDetails.downloadUrl || '') ? escapeHtml(accessDetails.downloadUrl) : '';
   const emailBody = `
-    <p>Malipo yako yamekamilika na huduma yako imeandaliwa.</p>
-    <p><strong>Package:</strong> ${packageDoc?.name || 'Top-up'}</p>
-    <p><strong>Server:</strong> ${serverName}</p>
-    <p><strong>Panel:</strong> ${panelUrl}</p>
-    <p><strong>Username:</strong> ${accessDetails.username || user.username || 'N/A'}</p>
-    <p><strong>Email:</strong> ${accessDetails.email || user.email || 'N/A'}</p>
-    ${accessDetails.downloadUrl ? `<p><a href="${accessDetails.downloadUrl}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;text-decoration:none;">Download ZIP</a></p><p>Link ya download itaisha baada ya saa 24.</p>` : ''}
-    <p>Password haijatumwi kwa email kwa usalama. Tumia password yako ya Pterodactyl au reset kupitia panel.</p>
-    <p>Unaweza kuingia kwenye dashboard yako ukitumia email yako na password ya akaunti yako ili kuona server yako.</p>
+    <h1 style="margin:0 0 16px;color:#173638;font-size:24px;">Malipo yamekamilika</h1>
+    <p>Asante kwa malipo yako. Huduma uliyoomba imeandaliwa na iko tayari kutumia.</p>
+    <p><strong>Kifurushi:</strong> ${escapeHtml(packageDoc?.name || 'Salio')}</p>
+    <p><strong>Jina la server:</strong> ${escapeHtml(serverName)}</p>
+    <p><strong>Paneli:</strong> ${escapeHtml(panelUrl)}</p>
+    <p><strong>Jina la mtumiaji:</strong> ${escapeHtml(accessDetails.username || user.username || 'Haijabainishwa')}</p>
+    <p><strong>Anwani ya barua pepe:</strong> ${escapeHtml(accessDetails.email || user.email || 'Haijabainishwa')}</p>
+    ${safeDownloadUrl ? `<p><a href="${safeDownloadUrl}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;text-decoration:none;">Pakua faili</a></p><p>Kiungo cha kupakua kitaisha baada ya saa 24.</p>` : ''}
+    <p>Kwa usalama, nenosiri halijatumwa kwa barua pepe. Tumia nenosiri lako la paneli, au weka upya kupitia paneli ikiwa umeisahau.</p>
+    <p>Unaweza kuingia kwenye dashibodi yako ili kuona maelezo ya huduma.</p>
   `;
 
   await sendEmail({
     to: user.email,
-    subject: 'Payment completed successfully',
+    subject: 'Malipo yamekamilika na huduma yako iko tayari',
     html: emailBody,
-    text: `Malipo yako yamekamilika. Server yako imeandaliwa na unaweza kuiona kwenye dashboard.`
+    text: `Malipo yako yamekamilika. Server ${serverName} imeandaliwa. Tazama maelezo yake kwenye dashibodi yako. Nenosiri halijatumwa kwa barua pepe kwa usalama.`
   }).catch((error) => {
     console.error('Payment notification email failed:', error.message);
   });
@@ -62,21 +65,23 @@ async function notifyAdminAboutPendingPayment(user, transaction, packageDoc, req
   const adminRecipients = ADMIN_EMAILS.filter(Boolean);
   if (!adminRecipients.length || !user?.email) return;
 
-  const subject = `New ${requestType} pending approval`;
+  const safeRequestType = escapeHtml(requestType);
+  const subject = `Ombi jipya linahitaji idhini: ${String(requestType).replace(/[\r\n]+/g, ' ')}`;
   const html = `
-    <p>A new ${requestType} has been submitted and requires admin approval.</p>
-    <p><strong>User:</strong> ${user.username || user.email}</p>
-    <p><strong>Email:</strong> ${user.email}</p>
-    <p><strong>Transaction:</strong> ${transaction?._id || 'N/A'}</p>
-    <p><strong>Package:</strong> ${packageDoc?.name || 'N/A'}</p>
-    <p>Please review it from the admin panel.</p>
+    <h1 style="margin:0 0 16px;color:#173638;font-size:24px;">Ombi jipya linahitaji ukaguzi</h1>
+    <p>${safeRequestType} limepokelewa na linahitaji kuidhinishwa na msimamizi.</p>
+    <p><strong>Mtumiaji:</strong> ${escapeHtml(user.username || user.email)}</p>
+    <p><strong>Anwani ya barua pepe:</strong> ${escapeHtml(user.email)}</p>
+    <p><strong>Namba ya muamala:</strong> ${escapeHtml(transaction?._id || 'Haijabainishwa')}</p>
+    <p><strong>Kifurushi:</strong> ${escapeHtml(packageDoc?.name || 'Haijabainishwa')}</p>
+    <p>Tafadhali kagua ombi hili kupitia dashibodi ya usimamizi.</p>
   `;
 
   await sendEmail({
     to: adminRecipients,
     subject,
     html,
-    text: `A new ${requestType} is waiting for admin approval for ${user.email}.`
+    text: `Ombi jipya (${requestType}) kutoka ${user.email} linasubiri ukaguzi na idhini ya msimamizi.`
   });
 }
 
@@ -85,9 +90,9 @@ async function notifyUserAboutPendingPayment(user, transaction, packageDoc, requ
 
   await sendEmail({
     to: user.email,
-    subject: 'Payment request received',
-    html: `<p>Maombi yako ya ${requestType} yamepokelewa.</p><p>Admin atakagua na kukubali hivi karibuni.</p><p><strong>Transaction:</strong> ${transaction?._id || 'N/A'}</p><p><strong>Package:</strong> ${packageDoc?.name || 'N/A'}</p>`,
-    text: `Your ${requestType} has been received and is waiting for admin approval.`
+    subject: 'Tumepokea ombi lako la malipo',
+    html: `<h1 style="margin:0 0 16px;color:#173638;font-size:24px;">Tumepokea ombi lako</h1><p>Ombi lako la ${escapeHtml(requestType)} limepokelewa na linasubiri ukaguzi wa timu yetu.</p><p>Tutakutumia taarifa mara tu ukaguzi utakapokamilika.</p><p><strong>Namba ya muamala:</strong> ${escapeHtml(transaction?._id || 'Haijabainishwa')}</p><p><strong>Kifurushi:</strong> ${escapeHtml(packageDoc?.name || 'Haijabainishwa')}</p>`,
+    text: `Tumepokea ombi lako la ${requestType}. Linasubiri ukaguzi wa timu yetu. Namba ya muamala: ${transaction?._id || 'Haijabainishwa'}.`
   });
 }
 
@@ -1350,9 +1355,9 @@ router.post('/admin/:transactionId/approve', requireAdmin, async (req, res) => {
 
       await sendEmail({
         to: user.email,
-        subject: 'Payment approved and completed',
-        html: `<p>Your payment for "${transaction.description}" (Tsh ${transaction.amount}) has been approved and completed by admin.</p><p>Transaction ID: ${transaction._id}</p>`,
-        text: `Your payment for "${transaction.description}" has been approved.`
+        subject: 'Malipo yako yameidhinishwa',
+        html: `<h1 style="margin:0 0 16px;color:#173638;font-size:24px;">Malipo yameidhinishwa</h1><p>Malipo yako ya <strong>${escapeHtml(transaction.description)}</strong> yenye thamani ya <strong>TSh ${escapeHtml(transaction.amount)}</strong> yameidhinishwa na kukamilishwa.</p><p><strong>Namba ya muamala:</strong> ${escapeHtml(transaction._id)}</p><p>Asante kwa kutumia huduma zetu.</p>`,
+        text: `Malipo yako ya "${transaction.description}" yameidhinishwa na kukamilishwa. Namba ya muamala: ${transaction._id}. Asante kwa kutumia huduma zetu.`
       }).catch(err => console.error('Failed to send approval email:', err));
       await notifyUserBySmsAfterPayment(user, transaction, transaction.description || 'Payment');
 

@@ -26,6 +26,22 @@ function escapeHtml(value = '') {
   }[character]));
 }
 
+function htmlToText(html = '') {
+  return String(html)
+    .replace(/<\/(?:p|div|h[1-6]|li|tr)>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .trim();
+}
+
 function wrapEmailHtml({ subject, html, text }) {
   if (!html) {
     html = `<p style="margin:0; white-space:pre-line;">${escapeHtml(text || '')}</p>`;
@@ -35,7 +51,7 @@ function wrapEmailHtml({ subject, html, text }) {
 
   const preheader = escapeHtml(String(text || subject || '').replace(/\s+/g, ' ').trim().slice(0, 140));
   return `<!doctype html>
-<html lang="en">
+<html lang="sw">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -105,6 +121,8 @@ async function sendEmail({ to, subject, html, text, bcc, throwOnError = false })
     return false;
   }
 
+  const plainText = text || htmlToText(html);
+
   if (RESEND_API_KEY) {
     try {
       const response = await fetch('https://api.resend.com/emails', {
@@ -118,8 +136,8 @@ async function sendEmail({ to, subject, html, text, bcc, throwOnError = false })
           to: String(to).split(',').map((address) => address.trim()),
           ...(bcc ? { bcc: String(bcc).split(',').map((address) => address.trim()) } : {}),
           subject,
-          html: wrapEmailHtml({ subject, html, text }),
-          text
+          html: wrapEmailHtml({ subject, html, text: plainText }),
+          text: plainText
         })
       });
       const result = await response.json().catch(() => ({}));
@@ -148,9 +166,8 @@ async function sendEmail({ to, subject, html, text, bcc, throwOnError = false })
     const mailOptions = {
       to,
       subject,
-      html: wrapEmailHtml({ subject, html, text }),
-      text,
-      priority: 'high'
+      html: wrapEmailHtml({ subject, html, text: plainText }),
+      text: plainText
     };
 
     if (bcc) {
@@ -175,3 +192,4 @@ async function sendEmail({ to, subject, html, text, bcc, throwOnError = false })
 }
 
 module.exports = sendEmail;
+module.exports.escapeHtml = escapeHtml;

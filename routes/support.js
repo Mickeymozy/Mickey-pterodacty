@@ -2,6 +2,7 @@ const express = require('express');
 const SupportTicket = require('../models/SupportTicket');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 const sendEmail = require('../utils/email');
+const { escapeHtml } = sendEmail;
 
 const router = express.Router();
 
@@ -33,7 +34,14 @@ router.patch('/admin/:id', requireAdmin, async (req, res) => {
   ticket.resolvedAt = ticket.status === 'resolved' ? new Date() : null;
   await ticket.save();
   if (ticket.adminReply && ticket.userId?.email) {
-    await sendEmail({ to: ticket.userId.email, subject: `Support update: ${ticket.subject}`, text: ticket.adminReply, html: `<h1 style="margin:0 0 16px;color:#173638;">Support update</h1><p>${ticket.adminReply.replace(/\n/g, '<br>')}</p><p style="color:#718083;">Ticket: ${ticket._id}</p>` });
+    const safeReply = escapeHtml(ticket.adminReply).replace(/\r?\n/g, '<br>');
+    const subject = `Jibu la msaada: ${String(ticket.subject).replace(/[\r\n]+/g, ' ')}`;
+    await sendEmail({
+      to: ticket.userId.email,
+      subject,
+      text: `Tumekujibu kuhusu ombi lako la msaada: ${ticket.subject}.\n\n${ticket.adminReply}\n\nNamba ya tiketi: ${ticket._id}`,
+      html: `<h1 style="margin:0 0 16px;color:#173638;">Jibu kutoka kwa timu ya msaada</h1><p>Tumepokea ombi lako na tunakufahamisha kuhusu maendeleo yake.</p><div style="padding:16px;border-left:3px solid #0f766e;background:#f2f8f7;">${safeReply}</div><p style="color:#718083;font-size:13px;">Namba ya tiketi: ${escapeHtml(ticket._id)}</p>`
+    });
   }
   res.json({ success: true, data: ticket });
 });

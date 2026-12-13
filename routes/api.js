@@ -7,8 +7,9 @@ const Transaction = require('../models/Transaction');
 const BotScript = require('../models/BotScript');
 const EggAvailability = require('../models/EggAvailability');
 const sendEmail = require('../utils/email');
+const { escapeHtml } = sendEmail;
 const { requireAuth, requireAdmin, isAdminUser } = require('../middleware/auth');
-const { createServerFromPackage, getFirstAvailableAllocation, isValidGitUrl, buildStartupCommand } = require('../utils/serverHelper');
+const { createServerFromPackage, isValidGitUrl, buildStartupCommand } = require('../utils/serverHelper');
 const { writeAuditLog } = require('../utils/auditLog');
 const { normalizePanelBaseUrl } = require('../utils/panelUrl');
 const { fetchPterodactylEggs } = require('../utils/pterodactylEggs');
@@ -217,6 +218,43 @@ async function resolveServerRef(serverIdentifier) {
 async function resolveServerId(serverIdentifier) {
   const ref = await resolveServerRef(serverIdentifier);
   return ref.id;
+}
+
+async function getFirstValidLocation() {
+  if (!appApi) return null;
+  try {
+    const response = await appApi.get('/locations?per_page=100');
+    const locations = response.data?.data || [];
+    const firstLocation = locations.find((loc) => loc?.attributes?.id);
+    return firstLocation?.attributes?.id || null;
+  } catch (err) {
+    console.error('Failed to fetch locations:', err.message);
+    return null;
+  }
+}
+
+async function getFirstAvailableAllocation() {
+  if (!appApi) return null;
+  try {
+    const nodesResponse = await appApi.get('/nodes?per_page=100');
+    const nodes = nodesResponse.data?.data || [];
+
+    for (const node of nodes) {
+      const nodeId = node?.attributes?.id;
+      if (!nodeId) continue;
+
+      const response = await appApi.get(`/nodes/${nodeId}/allocations?per_page=1000`);
+      const allocations = response.data?.data || [];
+      const firstUnassigned = allocations.find((allocation) => !allocation?.attributes?.assigned);
+      if (firstUnassigned?.attributes?.id) {
+        return Number(firstUnassigned.attributes.id);
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to fetch available allocations:', err.message);
+  }
+
+  return null;
 }
 
 async function fetchPanelEggOptions() {
@@ -450,23 +488,22 @@ router.post(['/admin/servers/:id/:action', '/api/admin/servers/:id/:action'], re
       let text;
 
       if (action === 'suspend') {
-        subject = `Server yako "${serverName}" imekatishwa`;
+        subject = `Taarifa kuhusu server yako: ${String(serverName).replace(/[\r\n]+/g, ' ')}`;
         html = `
-          <p>Habari,</p>
-          <p>Server yako <strong>${serverName}</strong> imekatishwa kwa sasa.</p>
-          <p><strong>Sababu:</strong> ${reason || 'Malipo hayakamilika au ukaguzi wa malipo haujakamilika.'}</p>
-          <p>Ikiwa server imekatishwa kimkoa, tafadhali wasiliana na developer au admin ili ikarabatiwe.</p>
-          <p>Asante.</p>
+          <h1 style="margin:0 0 16px;color:#173638;font-size:24px;">Server imesimamishwa kwa muda</h1>
+          <p>Habari, server yako <strong>${escapeHtml(serverName)}</strong> imesimamishwa kwa muda.</p>
+          <p><strong>Sababu:</strong> ${escapeHtml(reason || 'Malipo hayajakamilika au bado yanakaguliwa.')}</p>
+          <p>Ikiwa unahitaji ufafanuzi au unaamini kusimamishwa huku kumetokea kimakosa, wasiliana na timu yetu ya msaada.</p>
         `;
-        text = `Server yako ${serverName} imekatishwa. Sababu: ${reason || 'Malipo hayakamilika au ukaguzi wa malipo haujakamilika.'} Ikiwa server imekatishwa kimkoa, tafadhali wasiliana na developer au admin.`;
+        text = `Server yako ${serverName} imesimamishwa kwa muda. Sababu: ${reason || 'Malipo hayajakamilika au bado yanakaguliwa.'} Ikiwa unahitaji ufafanuzi, wasiliana na timu yetu ya msaada.`;
       } else {
-        subject = `Server yako "${serverName}" imefunguliwa tena`;
+        subject = `Server yako imerejeshwa: ${String(serverName).replace(/[\r\n]+/g, ' ')}`;
         html = `
-          <p>Habari,</p>
-          <p>Server yako <strong>${serverName}</strong> imefunguliwa tena.</p>
-          <p>Asante kwa kusuluhisha malipo yake.</p>
+          <h1 style="margin:0 0 16px;color:#173638;font-size:24px;">Server yako imerejeshwa</h1>
+          <p>Habari, server yako <strong>${escapeHtml(serverName)}</strong> sasa inapatikana tena.</p>
+          <p>Asante kwa kushughulikia suala lililosababisha kusimamishwa kwake.</p>
         `;
-        text = `Server yako ${serverName} imefunguliwa tena. Asante kwa kusuluhisha malipo yake.`;
+        text = `Server yako ${serverName} imerejeshwa na inapatikana tena. Asante kwa kushughulikia suala lililosababisha kusimamishwa kwake.`;
       }
 
       await sendEmail({
@@ -724,14 +761,15 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
       });
     }
 
-    const allocation = await getFirstAvailableAllocation();
-    if (!allocation) {
+    const locationId = await getFirstValidLocation();
+    if (!locationId) {
       return res.status(503).json({
         success: false,
-        error: 'Hakuna allocation/port huru kwenye Pterodactyl. Ongeza port range kwenye Admin > Nodes > Allocations; app itaisoma moja kwa moja server inayofuata.'
+        error: 'No valid server location is available right now.'
       });
     }
-    const { id: allocationId, locationId } = allocation;
+
+    const allocationId = await getFirstAvailableAllocation();
     const pteroUserId = Number(resolvedPteroId);
     const panelUser = await appApi.get(`/users/${pteroUserId}`);
     if (!panelUser?.data?.attributes?.id) {
@@ -764,7 +802,6 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
         backups: 1,
         allocations: 1
       },
-      allocation: { default: allocationId },
       deploy: {
         locations: [locationId],
         dedicated_ip: false,
@@ -782,6 +819,13 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
 
     const payloads = [basePayload];
 
+    if (allocationId) {
+      payloads.push({
+        ...basePayload,
+        allocation: { default: allocationId }
+      });
+    }
+
     const fallbackPayload = {
       ...basePayload,
       deploy: {
@@ -790,6 +834,9 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
         port_range: []
       }
     };
+    if (allocationId) {
+      fallbackPayload.allocation = { default: allocationId };
+    }
     payloads.push(fallbackPayload);
 
     const minimalPayload = {
@@ -810,7 +857,6 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
         backups: 1,
         allocations: 1
       },
-      allocation: { default: allocationId },
       start_on_completion: true
     };
     if (syncedDockerImage) {
@@ -818,6 +864,9 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
     }
     if (syncedStartupCommand) {
       minimalPayload.startup = resolvedStartupCommand;
+    }
+    if (allocationId) {
+      minimalPayload.allocation = { default: allocationId };
     }
     payloads.push(minimalPayload);
 
@@ -842,7 +891,7 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
       server: sanitizeServer(response.data)
     });
   } catch (err) {
-    const status = err.statusCode || err.response?.status;
+    const status = err.response?.status;
     const apiError = err.response?.data?.errors?.[0]?.detail || err.response?.data?.message || err.message;
     const message =
       status === 401 || status === 403

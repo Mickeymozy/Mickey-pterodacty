@@ -6,6 +6,7 @@ const User = require('../models/User');
 const ServerPackage = require('../models/ServerPackage');
 const Transaction = require('../models/Transaction');
 const sendEmail = require('../utils/email');
+const { escapeHtml } = sendEmail;
 const { normalizePhone, sendTextMessage } = require('../services/smsService');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { writeAuditLog } = require('../utils/auditLog');
@@ -439,7 +440,7 @@ router.post('/admin/send-email', requireAuth, requireAdmin, async (req, res) => 
     const sendOptions = {
       to: Array.from(new Set(recipients)).join(', '),
       subject,
-      html: `<div>${String(message).replace(/\n/g, '<br/>')}</div>`,
+      html: `<div>${escapeHtml(message).replace(/\r?\n/g, '<br/>')}</div>`,
       text: String(message)
     };
 

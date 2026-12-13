@@ -6,6 +6,7 @@ const User = require('../models/User');
 const { validatePasswordComplexity } = require('../utils/passwordValidator');
 const { requireGuest, ADMIN_EMAILS } = require('../middleware/auth');
 const sendEmail = require('../utils/email');
+const { escapeHtml } = sendEmail;
 const axios = require('axios');
 const LoginActivity = require('../models/LoginActivity');
 const { isIP } = require('net');
@@ -231,14 +232,15 @@ router.post('/auth/login', (req, res, next) => {
       if (suspiciousLogin) {
         const loginTime = new Date().toLocaleString();
         const reasons = [];
-        if (repeatedFailures) reasons.push(`${recentFailedLogins.length} failed login attempts in the last 15 minutes`);
-        if (ipRisk?.foreign) reasons.push(`login from country ${ipRisk.country}`);
-        if (ipRisk?.vpnOrProxy) reasons.push('VPN, proxy, Tor, or hosting IP detected');
+        if (repeatedFailures) reasons.push(`${recentFailedLogins.length} majaribio ya kuingia yaliyoshindikana ndani ya dakika 15`);
+        if (ipRisk?.foreign) reasons.push(`muunganisho kutoka nchi ${ipRisk.country}`);
+        if (ipRisk?.vpnOrProxy) reasons.push('muunganisho kupitia VPN, proxy, Tor au mtandao wa hosting');
+        const reasonsHtml = reasons.map(escapeHtml).join('<br>');
         const loginEmailSent = await sendEmail({
           to: user.email,
           subject: 'Tahadhari: kuingia kusiko kwa kawaida kwenye akaunti yako',
-          text: `Tumegundua login inayotia shaka saa ${loginTime}. Sababu: ${reasons.join('; ')}. IP: ${loginIp}. Kama hukuwa wewe, badilisha password na wasiliana na support.`,
-          html: `<p style="margin:0 0 8px; color:#506466;">Usalama wa akaunti</p><h1 style="margin:0 0 18px; color:#173638; font-size:26px;">Login inayotia shaka imegunduliwa</h1><p style="margin:0 0 12px;">Tumegundua shughuli isiyo ya kawaida kwenye akaunti yako.</p><div style="padding:14px 16px; border-left:4px solid #0f766e; background:#f2f8f7; color:#506466;"><strong>Muda:</strong> ${loginTime}<br><strong>Sababu:</strong> ${reasons.join('; ')}<br><strong>IP:</strong> ${loginIp || 'Haijulikani'}${ipRisk?.country ? `<br><strong>Nchi:</strong> ${ipRisk.country}` : ''}</div><p style="margin:18px 0 0; color:#506466;">Kama si wewe, badilisha password mara moja na wasiliana na support.</p>`
+          text: `Tumegundua shughuli isiyo ya kawaida kwenye akaunti yako saa ${loginTime}. Sababu: ${reasons.join('; ')}. Anwani ya IP: ${loginIp || 'Haijulikani'}. Ikiwa hukuwa wewe, badilisha nenosiri lako mara moja na wasiliana na timu ya msaada.`,
+          html: `<p style="margin:0 0 8px; color:#506466;">Usalama wa akaunti</p><h1 style="margin:0 0 18px; color:#173638; font-size:26px;">Tahadhari ya shughuli isiyo ya kawaida</h1><p style="margin:0 0 12px;">Tumegundua shughuli inayoweza kuhitaji umakini wako kwenye akaunti yako.</p><div style="padding:14px 16px; border-left:4px solid #0f766e; background:#f2f8f7; color:#506466;"><strong>Muda:</strong> ${escapeHtml(loginTime)}<br><strong>Sababu:</strong> ${reasonsHtml}<br><strong>Anwani ya IP:</strong> ${escapeHtml(loginIp || 'Haijulikani')}${ipRisk?.country ? `<br><strong>Nchi:</strong> ${escapeHtml(ipRisk.country)}` : ''}</div><p style="margin:18px 0 0; color:#506466;">Ikiwa hukuwa wewe, badilisha nenosiri lako mara moja na wasiliana na timu ya msaada.</p>`
         }).catch((error) => {
           console.error('Suspicious login email failed:', error.message);
           return false;
@@ -413,12 +415,13 @@ router.post('/auth/reset-password', asyncHandler(async (req, res) => {
       sent = result.sent;
       if (!sent) console.warn('Password reset SMS was not sent:', result.reason || 'Unknown SMS error');
     } else {
-      const resetLink = `${process.env.APP_URL || 'http://localhost:3000'}/login.html?tab=reset&token=${token}`;
+      const resetLink = `${(process.env.APP_URL || 'https://leonodes.xyz').replace(/\/$/, '')}/login.html?tab=reset&token=${token}`;
+      const safeResetLink = escapeHtml(resetLink);
       sent = await sendEmail({
         to: user.email,
-        subject: 'Badilisha password ya akaunti yako',
-        text: `Fungua link hii kubadilisha password yako: ${resetLink}. Link hii itaisha baada ya muda mfupi.`,
-        html: `<p style="margin:0 0 8px; color:#506466;">Ombi la usalama wa akaunti</p><h1 style="margin:0 0 18px; color:#173638; font-size:26px;">Badilisha password yako</h1><p style="margin:0 0 22px;">Bonyeza kitufe hapa chini kuweka password mpya. Link hii ni ya matumizi ya mara moja.</p><p style="margin:0 0 22px;"><a href="${resetLink}" style="display:inline-block; padding:13px 20px; border-radius:9px; background:#0f766e; color:#ffffff; font-weight:700; text-decoration:none;">Badilisha password</a></p><p style="margin:0; color:#718083; font-size:13px;">Kama kitufe hakifanyi kazi, tumia link hii: <a href="${resetLink}" style="color:#0f766e; word-break:break-all;">${resetLink}</a></p>`
+        subject: 'Badilisha nenosiri la akaunti yako',
+        text: `Tumia kiungo hiki kuweka nenosiri jipya: ${resetLink}. Kiungo hiki kitaisha baada ya dakika 30 na kinaweza kutumika mara moja tu. Ikiwa hukuomba mabadiliko haya, puuza ujumbe huu.`,
+        html: `<p style="margin:0 0 8px; color:#506466;">Ombi la usalama wa akaunti</p><h1 style="margin:0 0 18px; color:#173638; font-size:26px;">Weka nenosiri jipya</h1><p style="margin:0 0 22px;">Tumepokea ombi la kubadilisha nenosiri la akaunti yako. Tumia kitufe hapa chini kukamilisha ombi hili.</p><p style="margin:0 0 22px;"><a href="${safeResetLink}" style="display:inline-block; padding:13px 20px; border-radius:9px; background:#0f766e; color:#ffffff; font-weight:700; text-decoration:none;">Badilisha nenosiri</a></p><p style="margin:0 0 12px; color:#506466;">Kiungo hiki kitaisha baada ya <strong>dakika 30</strong> na kinaweza kutumika mara moja tu.</p><p style="margin:0 0 8px; color:#718083; font-size:13px;">Ikiwa hukuomba mabadiliko haya, puuza ujumbe huu. Nenosiri lako la sasa litaendelea kufanya kazi.</p><p style="margin:0; color:#718083; font-size:13px;">Kitufe kisipofanya kazi, tumia kiungo hiki: <a href="${safeResetLink}" style="color:#0f766e; word-break:break-all;">${safeResetLink}</a></p>`
       });
     }
   } catch (error) {

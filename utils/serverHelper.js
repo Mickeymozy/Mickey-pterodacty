@@ -6,9 +6,9 @@ const axios = require('axios');
 const ServerPackage = require('../models/ServerPackage');
 const EggAvailability = require('../models/EggAvailability');
 const sendEmail = require('./email');
+const { escapeHtml } = sendEmail;
 const { normalizePanelBaseUrl } = require('./panelUrl');
 const { fetchPterodactylEggs } = require('./pterodactylEggs');
-const { fetchPaginatedApplicationData } = require('./pterodactylPagination');
 
 const PTERODACTYL_URL = normalizePanelBaseUrl(process.env.PANEL_URL || process.env.PTERODACTYL_URL);
 const PTERODACTYL_APP_API_KEY = process.env.PANEL_API_KEY || process.env.PTERODACTYL_APP_API_KEY;
@@ -155,28 +155,22 @@ async function getFirstValidLocation() {
 async function getFirstAvailableAllocation() {
   if (!appApi) return null;
   try {
-    const nodes = await fetchPaginatedApplicationData(appApi, '/nodes');
+    const nodesResponse = await appApi.get('/nodes?per_page=100');
+    const nodes = nodesResponse.data?.data || [];
 
     for (const node of nodes) {
-      const nodeAttrs = node?.attributes || {};
-      const nodeId = nodeAttrs.id;
-      const locationId = Number(nodeAttrs.location_id || nodeAttrs.location?.id);
-      if (!nodeId || !Number.isInteger(locationId) || locationId <= 0) continue;
+      const nodeId = node?.attributes?.id;
+      if (!nodeId) continue;
 
-      const allocations = await fetchPaginatedApplicationData(appApi, `/nodes/${nodeId}/allocations`);
+      const response = await appApi.get(`/nodes/${nodeId}/allocations?per_page=1000`);
+      const allocations = response.data?.data || [];
       const firstUnassigned = allocations.find((allocation) => !allocation?.attributes?.assigned);
       if (firstUnassigned?.attributes?.id) {
-        return { id: Number(firstUnassigned.attributes.id), locationId };
+        return Number(firstUnassigned.attributes.id);
       }
     }
-
-    return null;
   } catch (err) {
     console.warn('Failed to fetch available allocations:', err.message);
-    const detail = err.response?.data?.errors?.[0]?.detail || err.response?.data?.message || err.message;
-    const error = new Error(`Imeshindikana kusoma allocations za Pterodactyl: ${detail}`);
-    error.statusCode = err.response?.status === 403 ? 503 : err.response?.status;
-    throw error;
   }
 
   return null;
@@ -316,11 +310,12 @@ async function createServerFromPackage(user, packageId, serverName, options = {}
     throw new Error('Your Pterodactyl account is not linked yet. Please register or log in again.');
   }
 
-  const allocation = await getFirstAvailableAllocation();
-  if (!allocation) {
-    throw new Error('Hakuna allocation/port huru kwenye Pterodactyl. Ongeza port range kwenye Admin > Nodes > Allocations; app itaisoma moja kwa moja server inayofuata.');
+  const locationId = await getFirstValidLocation();
+  if (!locationId) {
+    throw new Error('No valid locations available.');
   }
-  const { id: allocationId, locationId } = allocation;
+
+  const allocationId = await getFirstAvailableAllocation();
   const requestedEggValue = options?.eggId ?? options?.egg ?? pkg.serverConfig?.eggId;
   const eggLookup = String(requestedEggValue ?? '').trim().toLowerCase();
   const aliasMap = { nodejs: '16', node: '16', python: '27', java: '28' };
@@ -381,7 +376,6 @@ async function createServerFromPackage(user, packageId, serverName, options = {}
       backups: pkg.specifications.backups || 1,
       allocations: 1
     },
-    allocation: { default: allocationId },
     deploy: {
       locations: [locationId],
       dedicated_ip: false,
@@ -397,6 +391,13 @@ async function createServerFromPackage(user, packageId, serverName, options = {}
 
   const payloads = [basePayload];
 
+  if (allocationId) {
+    payloads.push({
+      ...basePayload,
+      allocation: { default: allocationId }
+    });
+  }
+
   const fallbackPayload = {
     ...basePayload,
     deploy: {
@@ -405,6 +406,9 @@ async function createServerFromPackage(user, packageId, serverName, options = {}
       port_range: []
     }
   };
+  if (allocationId) {
+    fallbackPayload.allocation = { default: allocationId };
+  }
   payloads.push(fallbackPayload);
 
   const minimalPayload = {
@@ -418,12 +422,14 @@ async function createServerFromPackage(user, packageId, serverName, options = {}
       backups: pkg.specifications.backups || 1,
       allocations: 1
     },
-    allocation: { default: allocationId },
     start_on_completion: true,
     startup: botRepoStartup
   };
   if (resolvedDockerImage) {
     minimalPayload.docker_image = resolvedDockerImage;
+  }
+  if (allocationId) {
+    minimalPayload.allocation = { default: allocationId };
   }
   payloads.push(minimalPayload);
 
@@ -461,21 +467,22 @@ async function createServerFromPackage(user, packageId, serverName, options = {}
 
   if (options.sendEmail !== false && user?.email) {
     const emailBody = `
-      <p>Server yako imeundwa kikamilifu.</p>
-      <p><strong>Package:</strong> ${pkg.name}</p>
-      <p><strong>Server:</strong> ${accessDetails.serverName}</p>
-      <p><strong>Panel:</strong> ${accessDetails.panelUrl}</p>
-      <p><strong>Username:</strong> ${accessDetails.username}</p>
-      <p><strong>Email:</strong> ${accessDetails.email}</p>
-      <p>Password ya panel haijatumwi kwa email. Tumia password yako ya Pterodactyl au reset kupitia panel.</p>
-      <p>Unaweza kuingia kwenye dashboard yako kuona server yako na taarifa za ufikiaji.</p>
+      <h1 style="margin:0 0 16px;color:#173638;font-size:24px;">Server yako iko tayari</h1>
+      <p>Server imeundwa kikamilifu na iko tayari kutumia.</p>
+      <p><strong>Kifurushi:</strong> ${escapeHtml(pkg.name)}</p>
+      <p><strong>Jina la server:</strong> ${escapeHtml(accessDetails.serverName)}</p>
+      <p><strong>Paneli:</strong> ${escapeHtml(accessDetails.panelUrl)}</p>
+      <p><strong>Jina la mtumiaji:</strong> ${escapeHtml(accessDetails.username)}</p>
+      <p><strong>Anwani ya barua pepe:</strong> ${escapeHtml(accessDetails.email)}</p>
+      <p>Kwa usalama, nenosiri la paneli halijatumwa kwa barua pepe. Tumia nenosiri lako la Pterodactyl au weka upya kupitia paneli.</p>
+      <p>Ingia kwenye dashibodi yako ili kuona server na maelezo yake.</p>
     `;
 
     await sendEmail({
       to: user.email,
-      subject: 'Server created successfully',
+      subject: 'Server yako imeundwa na iko tayari',
       html: emailBody,
-      text: `Server yako imeundwa. Jina: ${accessDetails.serverName}. Panel: ${accessDetails.panelUrl}. Password haijatumwa kwa email.`
+      text: `Server yako imeundwa na iko tayari. Jina: ${accessDetails.serverName}. Paneli: ${accessDetails.panelUrl}. Nenosiri halijatumwa kwa barua pepe kwa usalama.`
     });
   }
 
