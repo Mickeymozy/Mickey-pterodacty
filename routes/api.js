@@ -219,19 +219,6 @@ async function resolveServerId(serverIdentifier) {
   return ref.id;
 }
 
-async function getFirstValidLocation() {
-  if (!appApi) return null;
-  try {
-    const response = await appApi.get('/locations?per_page=100');
-    const locations = response.data?.data || [];
-    const firstLocation = locations.find((loc) => loc?.attributes?.id);
-    return firstLocation?.attributes?.id || null;
-  } catch (err) {
-    console.error('Failed to fetch locations:', err.message);
-    return null;
-  }
-}
-
 async function fetchPanelEggOptions() {
   return fetchPterodactylEggs(adminApi);
 }
@@ -737,21 +724,14 @@ router.post('/api/servers/create', requireAuth, async (req, res) => {
       });
     }
 
-    const locationId = await getFirstValidLocation();
-    if (!locationId) {
+    const allocation = await getFirstAvailableAllocation();
+    if (!allocation) {
       return res.status(503).json({
         success: false,
-        error: 'No valid server location is available right now.'
+        error: 'Hakuna allocation/port iliyo huru kwenye nodes za Pterodactyl. Hakikisha node ina allocations ambazo hazijatumika.'
       });
     }
-
-    const allocationId = await getFirstAvailableAllocation(locationId);
-    if (!allocationId) {
-      return res.status(503).json({
-        success: false,
-        error: 'Hakuna allocation/port iliyo huru kwenye Pterodactyl location hii. Ongeza allocation kwenye node kisha ujaribu tena.'
-      });
-    }
+    const { id: allocationId, locationId } = allocation;
     const pteroUserId = Number(resolvedPteroId);
     const panelUser = await appApi.get(`/users/${pteroUserId}`);
     if (!panelUser?.data?.attributes?.id) {

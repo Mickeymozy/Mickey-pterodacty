@@ -152,7 +152,7 @@ async function getFirstValidLocation() {
   }
 }
 
-async function getFirstAvailableAllocation(locationId) {
+async function getFirstAvailableAllocation() {
   if (!appApi) return null;
   try {
     const nodes = await fetchPaginatedApplicationData(appApi, '/nodes');
@@ -160,17 +160,19 @@ async function getFirstAvailableAllocation(locationId) {
     for (const node of nodes) {
       const nodeAttrs = node?.attributes || {};
       const nodeId = nodeAttrs.id;
-      if (!nodeId) continue;
-      if (locationId && nodeAttrs.location_id && Number(nodeAttrs.location_id) !== Number(locationId)) continue;
+      const locationId = Number(nodeAttrs.location_id || nodeAttrs.location?.id);
+      if (!nodeId || !Number.isInteger(locationId) || locationId <= 0) continue;
 
       const allocations = await fetchPaginatedApplicationData(appApi, `/nodes/${nodeId}/allocations`);
       const firstUnassigned = allocations.find((allocation) => !allocation?.attributes?.assigned);
       if (firstUnassigned?.attributes?.id) {
-        return Number(firstUnassigned.attributes.id);
+        return { id: Number(firstUnassigned.attributes.id), locationId };
       }
     }
   } catch (err) {
     console.warn('Failed to fetch available allocations:', err.message);
+    const detail = err.response?.data?.errors?.[0]?.detail || err.response?.data?.message || err.message;
+    throw new Error(`Imeshindikana kusoma allocations za Pterodactyl: ${detail}`);
   }
 
   return null;
@@ -310,15 +312,11 @@ async function createServerFromPackage(user, packageId, serverName, options = {}
     throw new Error('Your Pterodactyl account is not linked yet. Please register or log in again.');
   }
 
-  const locationId = await getFirstValidLocation();
-  if (!locationId) {
-    throw new Error('No valid locations available.');
+  const allocation = await getFirstAvailableAllocation();
+  if (!allocation) {
+    throw new Error('Hakuna allocation/port iliyo huru kwenye nodes za Pterodactyl. Hakikisha node ina allocations ambazo hazijatumika.');
   }
-
-  const allocationId = await getFirstAvailableAllocation(locationId);
-  if (!allocationId) {
-    throw new Error('Hakuna allocation/port iliyo huru kwenye Pterodactyl location hii. Ongeza allocation kwenye node kisha ujaribu tena.');
-  }
+  const { id: allocationId, locationId } = allocation;
   const requestedEggValue = options?.eggId ?? options?.egg ?? pkg.serverConfig?.eggId;
   const eggLookup = String(requestedEggValue ?? '').trim().toLowerCase();
   const aliasMap = { nodejs: '16', node: '16', python: '27', java: '28' };
