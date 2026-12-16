@@ -258,7 +258,7 @@ async function getFirstAvailableAllocation() {
 }
 
 async function fetchPanelEggOptions() {
-  return fetchPterodactylEggs(adminApi);
+  return fetchPterodactylEggs(adminApi, appApi);
 }
 
 async function resolveEggConfig(rawEgg) {
@@ -659,8 +659,8 @@ router.get('/api/admin/analytics', requireAuth, requireAdmin, async (req, res) =
 
 // Get eggs available in the panel
 router.get('/api/eggs', requireAuth, requireAdmin, async (req, res) => {
-  if (!adminApi) {
-    return res.status(503).json({ success: false, error: 'Egg sync requires PANEL_ADMIN_API_KEY with a root administrator Client API key (ptlc_). The Application API key cannot access eggs in Pterodactyl v2.' });
+  if (!adminApi && !appApi) {
+    return res.status(503).json({ success: false, error: 'Pterodactyl API haijasanidiwa. Weka PANEL_URL na PANEL_API_KEY; PANEL_ADMIN_API_KEY ni ya hiari.' });
   }
 
   try {
@@ -719,11 +719,8 @@ router.patch('/api/eggs/:eggId/availability', requireAuth, requireAdmin, async (
 
 // Create server
 router.post('/api/servers/create', requireAuth, async (req, res) => {
-  if (!adminApi) {
-    return res.status(503).json({ success: false, error: 'Server deployment requires PANEL_ADMIN_API_KEY with a root administrator Client API key (ptlc_) to read eggs from Pterodactyl v2.' });
-  }
   if (!appApi) {
-    return res.status(503).json({ success: false, error: 'Pterodactyl API is not configured.' });
+    return res.status(503).json({ success: false, error: 'Pterodactyl API is not configured. Weka PANEL_URL na PANEL_API_KEY.' });
   }
 
   try {

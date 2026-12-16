@@ -177,7 +177,7 @@ async function getFirstAvailableAllocation() {
 }
 
 async function fetchPanelEggOptions() {
-  return fetchPterodactylEggs(adminApi);
+  return fetchPterodactylEggs(adminApi, appApi);
 }
 
 async function resolvePteroUser(user) {

@@ -173,6 +173,52 @@ test('loads all eggs and variable defaults through the Admin API', async () => {
   assert.ok(requests.every(({ path, params }) => path === '/eggs' && params.include === 'variables'));
 });
 
+test('falls back to Pterodactyl nest and egg endpoints', async () => {
+  const requests = [];
+  const adminApi = {
+    async get(path) {
+      requests.push({ path });
+      const error = new Error('Not found');
+      error.response = { status: 404 };
+      throw error;
+    }
+  };
+  const applicationApi = {
+    async get(path, { params } = {}) {
+      requests.push({ path, params });
+      if (path === '/nests') {
+        return {
+          data: {
+            data: [{ id: 5, attributes: { id: 5, name: 'Games' } }],
+            meta: { pagination: { total_pages: 1 } }
+          }
+        };
+      }
+      if (path === '/nests/5/eggs') {
+        return {
+          data: {
+            data: [{
+              id: 28,
+              attributes: { id: 28, name: 'Minecraft Java', docker_image: 'ghcr.io/pterodactyl/java:21', startup: 'java -jar server.jar' },
+              relationships: { variables: { data: [] } }
+            }],
+            meta: { pagination: { total_pages: 1 } }
+          }
+        };
+      }
+      return { data: { data: [], meta: { pagination: { total_pages: 1 } } } };
+    }
+  };
+
+  const eggs = await fetchPterodactylEggs(adminApi, applicationApi);
+  assert.equal(eggs.length, 1);
+  assert.equal(eggs[0].id, 28);
+  assert.equal(eggs[0].nestId, 5);
+  assert.equal(eggs[0].nestName, 'Games');
+  assert.equal(requests.some(({ path }) => path === '/nests'), true);
+  assert.equal(requests.some(({ path }) => path === '/nests/5/eggs'), true);
+});
+
 test('loads servers across all Application API pages', async () => {
   const requests = [];
   const api = {
