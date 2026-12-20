@@ -96,7 +96,7 @@ async function notifyUserAboutPendingPayment(user, transaction, packageDoc, requ
   });
 }
 
-async function notifyUserBySmsAfterPayment(user, transaction, productName) {
+async function notifyUserBySmsAfterPayment(user, transaction, productName, serviceType = 'service') {
   if (!shouldSendPaymentSms(transaction)) {
     return { sent: false, status: 'skipped', reason: 'Wallet coin deductions do not send payment SMS.' };
   }
@@ -113,7 +113,8 @@ async function notifyUserBySmsAfterPayment(user, transaction, productName) {
       amount: transaction.metadata?.amountTzs ?? transaction.amount,
       currency: transaction.metadata?.amountTzs != null ? 'TZS' : transaction.currency,
       transactionId: transaction._id,
-      product: productName
+      product: productName,
+      serviceType
     });
 
     const status = smsResult.sent ? 'sent' : smsResult.skipped ? 'skipped' : 'failed';
@@ -226,12 +227,12 @@ async function fulfillSuccessfulTransaction(transactionId) {
       );
       userCoins = Number(updatedUser?.coins || 0);
       await notifyUserAboutPayment(updatedUser || user, transaction, { name: 'Coins Top-up' }, null);
-      await notifyUserBySmsAfterPayment(updatedUser || user, transaction, 'Coins top-up');
+      await notifyUserBySmsAfterPayment(updatedUser || user, transaction, 'Coins top-up', 'topup');
     } else if (isBotScript) {
       await notifyUserAboutPayment(user, transaction, { name: transaction.metadata?.title || 'Bot Script' }, {
         access: { downloadUrl: transaction.metadata?.downloadUrl }
       });
-      await notifyUserBySmsAfterPayment(user, transaction, transaction.metadata?.title || 'Bot Script');
+      await notifyUserBySmsAfterPayment(user, transaction, transaction.metadata?.title || 'Bot Script', 'bot-script');
     } else if (!isGeneric && transaction.packageId) {
       const serverName = transaction.metadata?.serverName || `${transaction.packageId.name}-${Date.now()}`;
       serverData = await createServerFromPackage(user, transaction.packageId._id, serverName, {
@@ -253,7 +254,7 @@ async function fulfillSuccessfulTransaction(transactionId) {
       });
       await user.save();
       await notifyUserAboutPayment(user, transaction, transaction.packageId, serverData);
-      await notifyUserBySmsAfterPayment(user, transaction, transaction.packageId?.name || 'Server');
+      await notifyUserBySmsAfterPayment(user, transaction, transaction.packageId?.name || 'Server', 'server-package');
     } else {
       await notifyUserAboutPayment(user, transaction, { name: transaction.description }, null);
       await notifyUserBySmsAfterPayment(user, transaction, transaction.description || 'Payment');
@@ -1388,7 +1389,7 @@ router.post('/admin/:transactionId/approve', requireAdmin, async (req, res) => {
       await transaction.save();
       await writeAuditLog(req, 'payment.approved_server_created', { type: 'Transaction', id: transaction._id }, { serverId: transaction.serverId });
       await notifyUserAboutPayment(user, transaction, pkg, serverData);
-      await notifyUserBySmsAfterPayment(user, transaction, pkg?.name || 'Server');
+      await notifyUserBySmsAfterPayment(user, transaction, pkg?.name || 'Server', 'server-package');
 
       return res.json({ success: true, message: 'Payment approved and server created', data: { server: serverData?.server } });
     }
@@ -1406,7 +1407,7 @@ router.post('/admin/:transactionId/approve', requireAdmin, async (req, res) => {
     await writeAuditLog(req, 'payment.approved_coins_credited', { type: 'Transaction', id: transaction._id }, { coins: coinsToAdd, userId: user._id });
 
     await notifyUserAboutPayment(user, transaction, { name: 'Coins Top-up' }, null);
-    await notifyUserBySmsAfterPayment(user, transaction, 'Coins top-up');
+    await notifyUserBySmsAfterPayment(user, transaction, 'Coins top-up', 'topup');
 
     res.json({ success: true, message: 'Payment approved and coins credited', data: { coins: user.coins } });
   } catch (error) {

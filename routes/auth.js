@@ -10,7 +10,7 @@ const { escapeHtml } = sendEmail;
 const axios = require('axios');
 const LoginActivity = require('../models/LoginActivity');
 const { isIP } = require('net');
-const { normalizePhone, sendTextMessage } = require('../services/smsService');
+const { normalizePhone, buildLoginMessage, sendTextMessage } = require('../services/smsService');
 const { generateResetToken, createAttemptLimiter } = require('../utils/resetToken');
 
 const asyncHandler = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
@@ -224,6 +224,12 @@ router.post('/auth/login', (req, res, next) => {
       const recentFailedLogins = await LoginActivity.find(failedLoginFilter).select('_id').lean().catch(() => []);
       const ipRisk = await inspectLoginIp(loginIp);
       await LoginActivity.create({ userId: user._id, success: true, ip: loginIp, userAgent: loginUserAgent }).catch(() => {});
+      const loginPhone = normalizePhone(user.phone);
+      if (/^255[67]\d{8}$/.test(loginPhone)) {
+        sendTextMessage({ phoneNumbers: [loginPhone], message: buildLoginMessage() }).then((result) => {
+          if (!result.sent) console.warn('Login notification SMS was not sent:', result.reason || 'Unknown SMS error');
+        }).catch((error) => console.error('Login notification SMS failed:', error.message));
+      }
 
       const repeatedFailures = recentFailedLogins.length >= 3;
       const suspiciousIp = Boolean(ipRisk?.foreign || ipRisk?.vpnOrProxy);

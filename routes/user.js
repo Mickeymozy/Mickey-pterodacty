@@ -12,6 +12,7 @@ const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { writeAuditLog } = require('../utils/auditLog');
 const AuditLog = require('../models/AuditLog');
 const LoginActivity = require('../models/LoginActivity');
+const ScheduledSms = require('../models/ScheduledSms');
 
 const { normalizePanelBaseUrl } = require('../utils/panelUrl');
 const PTERODACTYL_URL = normalizePanelBaseUrl(process.env.PANEL_URL || process.env.PTERODACTYL_URL);
@@ -332,6 +333,95 @@ async function getLatestPaymentPhones(userIds) {
   ]);
   return new Map(records.map((record) => [String(record._id), record.phone]));
 }
+
+router.get('/admin/scheduled-sms', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const messages = await ScheduledSms.find()
+      .select('message scheduledAt recipientMode recipients status sentCount failureReason sentAt createdAt')
+      .sort({ scheduledAt: -1 })
+      .limit(50)
+      .lean();
+    res.json({ success: true, data: messages });
+  } catch (error) {
+    console.error('Error fetching scheduled SMS:', error.message);
+    res.status(500).json({ success: false, message: 'Imeshindikana kupata SMS zilizopangwa.' });
+  }
+});
+
+router.post('/admin/scheduled-sms', requireAuth, requireAdmin, async (req, res) => {
+  const message = String(req.body.message || '').trim();
+  const scheduledAt = new Date(req.body.scheduledAt);
+  if (!message || message.length > 160) {
+    return res.status(400).json({ success: false, message: 'Ujumbe wa SMS uwe kati ya herufi 1 na 160.' });
+  }
+  if (Number.isNaN(scheduledAt.getTime()) || scheduledAt <= new Date()) {
+    return res.status(400).json({ success: false, message: 'Chagua tarehe na saa ya baadaye.' });
+  }
+  if (req.body.pteroAllUsers) {
+    return res.status(400).json({ success: false, message: 'Akaunti za Pterodactyl hazina namba za simu za SMS.' });
+  }
+
+  const recipientMode = req.body.allUsers ? 'all' : 'selected';
+  const recipients = String(req.body.to || '').split(',').map((recipient) => recipient.trim()).filter(Boolean);
+  if (recipientMode === 'selected') {
+    if (!recipients.length) {
+      return res.status(400).json({ success: false, message: 'Chagua wapokeaji wa SMS hii.' });
+    }
+    const normalizedRecipients = [];
+    for (const recipient of recipients) {
+      if (emailRegex.test(recipient)) {
+        normalizedRecipients.push(recipient.toLowerCase());
+        continue;
+      }
+      const phone = normalizePhone(recipient);
+      if (!/^255[67]\d{8}$/.test(phone)) {
+        return res.status(400).json({ success: false, message: `Namba au email si sahihi: ${recipient}` });
+      }
+      normalizedRecipients.push(phone);
+    }
+    recipients.splice(0, recipients.length, ...new Set(normalizedRecipients));
+  }
+
+  try {
+    const scheduledSms = await ScheduledSms.create({
+      message,
+      scheduledAt,
+      recipientMode,
+      recipients: recipientMode === 'all' ? [] : recipients,
+      createdBy: req.user._id
+    });
+    await writeAuditLog(req, 'sms.scheduled', { type: 'ScheduledSms', id: scheduledSms._id }, {
+      scheduledAt,
+      recipientMode,
+      recipientCount: recipients.length
+    });
+    res.status(201).json({ success: true, message: 'SMS imepangwa kutumwa.', data: { id: scheduledSms._id } });
+  } catch (error) {
+    console.error('Error scheduling SMS:', error.message);
+    res.status(500).json({ success: false, message: 'Imeshindikana kupanga SMS.' });
+  }
+});
+
+router.delete('/admin/scheduled-sms/:id', requireAuth, requireAdmin, async (req, res) => {
+  if (!/^[a-f\d]{24}$/i.test(req.params.id)) {
+    return res.status(400).json({ success: false, message: 'Kitambulisho cha ratiba si sahihi.' });
+  }
+  try {
+    const scheduledSms = await ScheduledSms.findOneAndUpdate(
+      { _id: req.params.id, status: 'scheduled' },
+      { $set: { status: 'cancelled' } },
+      { new: true }
+    );
+    if (!scheduledSms) {
+      return res.status(409).json({ success: false, message: 'SMS hii haipo kwenye ratiba au tayari inatumwa.' });
+    }
+    await writeAuditLog(req, 'sms.cancelled', { type: 'ScheduledSms', id: scheduledSms._id });
+    res.json({ success: true, message: 'SMS iliyopangwa imefutwa.' });
+  } catch (error) {
+    console.error('Error cancelling scheduled SMS:', error.message);
+    res.status(500).json({ success: false, message: 'Imeshindikana kufuta SMS iliyopangwa.' });
+  }
+});
 
 router.post('/admin/send-email', requireAuth, requireAdmin, async (req, res) => {
   try {

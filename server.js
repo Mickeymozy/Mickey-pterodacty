@@ -20,6 +20,7 @@ const userRouter = require('./routes/user');
 const smsDeliveryRouter = require('./routes/smsDelivery');
 const { requireAuth, requireAdmin, getUserFromSession } = require('./middleware/auth');
 const { startBillingAutomation } = require('./services/billingAutomation');
+const { sendDueScheduledSms, startScheduledSmsAutomation } = require('./services/scheduledSmsAutomation');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -31,6 +32,7 @@ connectDB().catch((err) => {
   console.error('❌ DB startup failed:', err);
 });
 startBillingAutomation();
+startScheduledSmsAutomation();
 
 // ============================================
 // 2. PASSPORT CONFIG
@@ -120,6 +122,27 @@ app.use('/api/sms', smsDeliveryRouter);
 app.use('/api/bot-scripts', botScriptsRouter);
 app.use('/api/support', supportRouter);
 app.use('/api/user', userRouter);
+
+app.get('/api/cron/scheduled-sms', async (req, res) => {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) return res.status(503).json({ success: false, message: 'CRON_SECRET is not configured.' });
+  if (req.headers.authorization !== `Bearer ${cronSecret}`) {
+    return res.status(401).json({ success: false, message: 'Unauthorized.' });
+  }
+  if (!process.env.MONGODB_URI) {
+    return res.status(503).json({ success: false, message: 'Database is not configured.' });
+  }
+
+  try {
+    const connection = await connectDB();
+    if (!connection) return res.status(503).json({ success: false, message: 'Database is unavailable.' });
+    const processed = await sendDueScheduledSms();
+    res.json({ success: true, processed });
+  } catch (error) {
+    console.error('Scheduled SMS cron failed:', error.message);
+    res.status(500).json({ success: false, message: 'Scheduled SMS processing failed.' });
+  }
+});
 
 // Dashboard (protected)
 app.get('/dashboard.html', requireAuth, (req, res) => {

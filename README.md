@@ -198,6 +198,7 @@ ZENOPAY_WEBHOOK_SECRET=your-webhook-secret
 APP_URL=http://localhost:3000
 NODE_ENV=development
 SESSION_SECRET=random-secret-string
+CRON_SECRET=use-a-long-random-secret-for-vercel-cron
 JWT_SECRET=random-jwt-secret
 DOWNLOAD_LINK_SECRET=use-a-long-random-secret
 PALMPESA_WEBHOOK_SECRET=use-the-provider-webhook-secret
@@ -220,17 +221,21 @@ BILLING_AUTOMATION_INTERVAL_MS=900000
 SMSTAPSA_API_KEY=your-smstapsa-api-key
 # Optional: set only if your custom sender ID has been approved
 # SMSTAPSA_SENDER_ID=YOUR_APPROVED_SENDER
+# Optional: control the persistent-host SMS scheduler (defaults to enabled)
+SCHEDULED_SMS_INTERVAL_MS=15000
 ```
 
 `PANEL_ADMIN_API_KEY` must be a Client API key owned by a root administrator; it is required to list eggs through the Pterodactyl v2 Admin API. The Application API key remains in `PANEL_API_KEY` for user and server operations.
 
 Server creation reads node allocations directly from Pterodactyl and automatically uses an unassigned allocation. No allocation environment variables are required. If none are available, add a port range once in the Pterodactyl admin panel under Admin > Nodes > Allocations; the next server creation will sync and use it. The Application API key in `PANEL_API_KEY` needs permission to read nodes and allocations.
 
-After payment is confirmed by the provider API, webhook, or admin approval, the customer receives an SMS confirmation on the phone number used for that payment. Pending and failed payments do not trigger this SMS. Admins can also choose Email or SMS in the admin message composer; SMS requires `SMSTAPSA_API_KEY` (legacy `TAPSA_API_KEY` is also accepted) and a valid saved phone number.
+After payment is confirmed by the provider API, webhook, or admin approval, the customer receives a service-specific SMS confirmation on the phone number used for that payment. Pending and failed payments do not trigger this SMS. Users with a valid saved phone number also receive a login notice after a successful login. Admins can choose Email or SMS in the admin message composer, send immediately, or schedule a custom SMS for a future date and time; scheduled messages can be reviewed or cancelled in the admin panel. SMS requires `SMSTAPSA_API_KEY` (legacy `TAPSA_API_KEY` is also accepted).
+
+Scheduled SMS are stored in MongoDB. Persistent hosts such as Render process due messages with the in-process scheduler. Vercel uses the included one-minute Cron at `/api/cron/scheduled-sms`; configure `CRON_SECRET` in the Vercel project environment, and use a Vercel plan that supports one-minute Cron schedules. The cron endpoint rejects requests without the matching bearer token.
 
 Configure the SMSTAPSA Delivery Webhook URL as `https://YOUR_DOMAIN/api/sms/delivery/SMSTAPSA_DELIVERY_WEBHOOK_TOKEN` in the SMSTAPSA dashboard. The route accepts `sms.delivery` reports and updates delivery status for payment confirmations by provider `messageId`. Keep the token private and rotate it if the callback URL is exposed.
 
-Login alerts are sent only after at least three failed attempts in 15 minutes or when the optional IPinfo lookup flags a foreign-country, VPN, proxy, Tor, or hosting IP. Set `IPINFO_TOKEN` to enable those IP checks; without it, repeated failed attempts still trigger alerts.
+Security email alerts are sent after at least three failed login attempts in 15 minutes or when the optional IPinfo lookup flags a foreign-country, VPN, proxy, Tor, or hosting IP. Set `IPINFO_TOKEN` to enable those IP checks; without it, repeated failed attempts still trigger alerts.
 
 ## Monitoring and Analytics
 The dashboard also exposes live server monitoring at `/api/servers/:id/monitor`, admin analytics at `/api/admin/analytics`, and login activity at `/api/user/security/activity`. `PANEL_*` settings let compatible Pterodactyl panels be changed without changing the application code. A different panel API requires an additional provider adapter implementing the same panel contract.

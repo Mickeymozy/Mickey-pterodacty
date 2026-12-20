@@ -566,9 +566,26 @@
             <textarea id="adminEmailMessage" rows="4" placeholder="Andika ujumbe hapa..." class="w-full rounded-2xl bg-slate-950/50 border border-slate-700/50 px-3 py-3 text-white outline-none focus:border-indigo-500"></textarea>
           </div>
 
+          <div id="adminSmsScheduleControls" class="mt-4 hidden rounded-xl border border-slate-700/60 p-4">
+            <label for="adminSmsScheduleAt" class="mb-2 block text-xs text-slate-400">Panga SMS itumwe tarehe na saa (muda wa kifaa chako)</label>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <input id="adminSmsScheduleAt" type="datetime-local" class="rounded-xl border border-slate-700 bg-slate-950/50 px-3 py-2 text-white outline-none focus:border-emerald-500" />
+              <button id="scheduleAdminSmsBtn" type="button" class="inline-flex items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-600">Panga SMS</button>
+            </div>
+            <p id="adminSmsScheduleStatus" class="mt-2 text-xs text-slate-400" aria-live="polite"></p>
+          </div>
+
           <div class="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <button id="sendAdminEmailBtn" class="inline-flex items-center justify-center rounded-2xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500">Tuma Email</button>
             <p id="adminEmailStatus" class="text-xs text-slate-400"></p>
+          </div>
+
+          <div id="adminSmsScheduleListWrap" class="mt-6 hidden border-t border-slate-700/60 pt-5">
+            <div class="mb-3 flex items-center justify-between gap-3">
+              <h3 class="text-sm font-semibold text-white">SMS zilizopangwa</h3>
+              <button id="refreshScheduledSmsBtn" type="button" class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800">Onyesha upya</button>
+            </div>
+            <div id="adminScheduledSmsList" class="divide-y divide-slate-800"></div>
           </div>
         </div>
       </div>
@@ -770,6 +787,7 @@
       if(tabName === 'payments') loadPayments();
       if(tabName === 'adminServers') loadAdminServers();
       if(tabName === 'users') loadUsers();
+      if(tabName === 'users') loadAdminScheduledSms();
       if(tabName === 'activity') loadAuditLogs();
       if(tabName === 'paymentApi') loadPaymentApiConfig();
     }
@@ -996,16 +1014,118 @@
       const extraLabel = document.getElementById('adminEmailExtraLabel');
       const message = document.getElementById('adminEmailMessage');
       const button = document.getElementById('sendAdminEmailBtn');
+      const scheduleControls = document.getElementById('adminSmsScheduleControls');
+      const scheduleList = document.getElementById('adminSmsScheduleListWrap');
+      const scheduleInput = document.getElementById('adminSmsScheduleAt');
 
       subjectWrap?.classList.toggle('hidden', isSms);
+      scheduleControls?.classList.toggle('hidden', !isSms);
+      scheduleList?.classList.toggle('hidden', !isSms);
       if (toLabel) toLabel.textContent = isSms ? 'Namba za kupokea SMS (au email ya akaunti)' : 'Email ya kupokea (au namba ya simu kwa SMS)';
       if (toHelp) toHelp.textContent = isSms
         ? 'Weka namba za Tanzania au email za akaunti zenye namba, zikitenganishwa kwa koma.'
         : 'Unaweza kuweka email moja au nyingi zilizotenganishwa kwa koma.';
       if (extraLabel) extraLabel.textContent = isSms ? 'Namba nyingine' : 'BCC / Email nyingine';
-      if (message) message.placeholder = isSms ? 'Ujumbe wa SMS (usizidi herufi 480)...' : 'Andika ujumbe wa email hapa...';
+      if (message) {
+        message.placeholder = isSms ? 'Ujumbe wa SMS (usizidi herufi 160)...' : 'Andika ujumbe wa email hapa...';
+        message.maxLength = isSms ? 160 : 10000;
+      }
       if (button) button.textContent = isSms ? 'Tuma SMS' : 'Tuma Email';
+      if (scheduleInput) {
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        scheduleInput.min = now.toISOString().slice(0, 16);
+      }
       handleAdminEmailUserChange();
+    }
+
+    async function loadAdminScheduledSms() {
+      const list = document.getElementById('adminScheduledSmsList');
+      if (!list) return;
+      list.innerHTML = '<p class="py-3 text-xs text-slate-400">Inapakia ratiba...</p>';
+      try {
+        const response = await fetch(`${API_URL}/user/admin/scheduled-sms`);
+        const result = await response.json();
+        if (!result.success) throw new Error(result.message || 'Imeshindikana kupata ratiba.');
+        if (!result.data?.length) {
+          list.innerHTML = '<p class="py-3 text-xs text-slate-400">Hakuna SMS zilizopangwa.</p>';
+          return;
+        }
+        list.innerHTML = result.data.map((item) => {
+          const dateLabel = new Date(item.scheduledAt).toLocaleString('sw-TZ', { timeZone: 'Africa/Dar_es_Salaam' });
+          const recipientLabel = item.recipientMode === 'all' ? 'Watumiaji wote wenye namba' : `Wapokeaji waliochaguliwa (${item.recipients?.length || 0})`;
+          const statusLabel = { scheduled: 'Imepangwa', sending: 'Inatumwa', sent: `Imetumwa (${item.sentCount || 0})`, failed: 'Imeshindwa', cancelled: 'Imefutwa' }[item.status] || item.status;
+          const cancelButton = item.status === 'scheduled'
+            ? `<button type="button" data-cancel-scheduled-sms="${escapeHtml(item._id)}" class="shrink-0 rounded-lg border border-rose-900/70 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-950/50">Futa</button>`
+            : '';
+          const failure = item.failureReason ? `<p class="mt-1 text-xs text-rose-300">${escapeHtml(item.failureReason)}</p>` : '';
+          return `<div class="flex items-start justify-between gap-3 py-3"><div class="min-w-0"><p class="text-xs text-emerald-300">${escapeHtml(dateLabel)} · ${escapeHtml(statusLabel)}</p><p class="mt-1 break-words text-sm text-white">${escapeHtml(item.message)}</p><p class="mt-1 text-xs text-slate-500">${escapeHtml(recipientLabel)}</p>${failure}</div>${cancelButton}</div>`;
+        }).join('');
+      } catch (error) {
+        list.innerHTML = `<p class="py-3 text-xs text-rose-300">${escapeHtml(error.message)}</p>`;
+      }
+    }
+
+    async function scheduleAdminSms() {
+      const status = document.getElementById('adminSmsScheduleStatus');
+      const select = document.getElementById('adminEmailSelectUser');
+      const channel = document.querySelector('input[name="adminMessageChannel"]:checked')?.value || 'email';
+      const message = document.getElementById('adminEmailMessage')?.value?.trim();
+      const scheduleValue = document.getElementById('adminSmsScheduleAt')?.value;
+      const to = document.getElementById('adminEmailTo')?.value?.trim();
+      const extra = document.getElementById('adminEmailExtra')?.value?.trim();
+      if (channel !== 'sms') return;
+      if (!message || message.length > 160) {
+        if (status) status.textContent = 'Ujumbe wa SMS uwe kati ya herufi 1 na 160.';
+        return;
+      }
+      if (!scheduleValue || new Date(scheduleValue) <= new Date()) {
+        if (status) status.textContent = 'Chagua tarehe na saa ya baadaye.';
+        return;
+      }
+      if (select?.value === 'ptero_all') {
+        if (status) status.textContent = 'Pterodactyl haina namba za simu za SMS.';
+        return;
+      }
+
+      const payload = { message, scheduledAt: new Date(scheduleValue).toISOString() };
+      if (select?.value === 'all') payload.allUsers = true;
+      else if (to || extra) payload.to = [to, extra].filter(Boolean).join(',');
+      if (!payload.allUsers && !payload.to) {
+        if (status) status.textContent = 'Chagua wapokeaji wa SMS hii.';
+        return;
+      }
+
+      if (status) status.textContent = 'Inapanga SMS...';
+      try {
+        const response = await fetch(`${API_URL}/user/admin/scheduled-sms`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (!result.success) throw new Error(result.message || 'Imeshindikana kupanga SMS.');
+        if (status) status.textContent = result.message;
+        notify(result.message, 'success');
+        document.getElementById('adminSmsScheduleAt').value = '';
+        await loadAdminScheduledSms();
+      } catch (error) {
+        if (status) status.textContent = error.message;
+        notify(error.message, 'error');
+      }
+    }
+
+    async function cancelScheduledSms(id) {
+      if (!await confirmDialog('Una uhakika unataka kufuta SMS hii iliyopangwa?')) return;
+      try {
+        const response = await fetch(`${API_URL}/user/admin/scheduled-sms/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        const result = await response.json();
+        if (!result.success) throw new Error(result.message || 'Imeshindikana kufuta SMS.');
+        notify(result.message, 'success');
+        await loadAdminScheduledSms();
+      } catch (error) {
+        notify(error.message, 'error');
+      }
     }
 
     async function sendAdminEmail(event) {
@@ -1072,6 +1192,13 @@
     document.getElementById('adminEmailSelectUser')?.addEventListener('change', handleAdminEmailUserChange);
     document.querySelectorAll('input[name="adminMessageChannel"]').forEach((input) => input.addEventListener('change', handleAdminMessageChannelChange));
     document.getElementById('sendAdminEmailBtn')?.addEventListener('click', sendAdminEmail);
+    document.getElementById('scheduleAdminSmsBtn')?.addEventListener('click', scheduleAdminSms);
+    document.getElementById('refreshScheduledSmsBtn')?.addEventListener('click', loadAdminScheduledSms);
+    document.getElementById('adminScheduledSmsList')?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-cancel-scheduled-sms]');
+      if (button) cancelScheduledSms(button.dataset.cancelScheduledSms);
+    });
+    handleAdminMessageChannelChange();
 
     function setThemeMode(mode) {
       document.body.classList.toggle('light-mode', mode === 'light');

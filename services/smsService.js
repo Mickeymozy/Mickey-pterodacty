@@ -13,14 +13,34 @@ function formatAmount(amount) {
   return Number(amount || 0).toLocaleString('en-TZ');
 }
 
-function buildPaymentMessage({ amount, currency = 'TZS', transactionId, product }) {
+function buildPaymentMessage({ amount, currency = 'TZS', transactionId, product, serviceType }) {
   const safeProduct = String(product || 'MickeyPanel').replace(/\s+/g, ' ').trim().slice(0, 40);
   const normalizedCurrency = String(currency || 'TZS').toUpperCase();
   const amountLabel = normalizedCurrency === 'TZS'
     ? `TZS ${formatAmount(amount)}`
     : `${formatAmount(amount)} ${normalizedCurrency}`;
-  const message = `MickeyPanel: Malipo ya ${amountLabel} yamepokelewa. Huduma: ${safeProduct}. Kumbukumbu: ${transactionId || 'N/A'}. Asante.`;
+  const productKey = String(product || '').toLowerCase();
+  const type = serviceType || (productKey.includes('coin') || productKey.includes('top-up') || productKey.includes('topup')
+    ? 'topup'
+    : productKey.includes('script') ? 'bot-script' : 'service');
+  const reference = String(transactionId || 'N/A');
+  const message = type === 'topup'
+    ? `MickeyPanel: Malipo ya kuongeza salio (${amountLabel}) yamepokelewa. Kumbukumbu: ${reference}. Asante.`
+    : type === 'bot-script'
+      ? `MickeyPanel: Malipo ya script ${safeProduct} (${amountLabel}) yamepokelewa. Pakua kwenye dashibodi. Kumb: ${reference}.`
+      : type === 'server-package'
+        ? `MickeyPanel: Server ${safeProduct} iko tayari; malipo ya ${amountLabel} yamepokelewa. Kumb: ${reference}.`
+        : `MickeyPanel: Malipo ya ${amountLabel} ya huduma ${safeProduct} yamepokelewa. Kumbukumbu: ${reference}. Asante.`;
   return message.length > MAX_SMS_LENGTH ? message.slice(0, MAX_SMS_LENGTH - 3).trimEnd() + '...' : message;
+}
+
+function buildLoginMessage(at = new Date()) {
+  const loginTime = new Date(at).toLocaleString('sw-TZ', {
+    timeZone: 'Africa/Dar_es_Salaam',
+    dateStyle: 'short',
+    timeStyle: 'short'
+  });
+  return `MickeyPanel: Akaunti yako imeingia ${loginTime}. Ikiwa si wewe, badili nenosiri na wasiliana na msaada.`;
 }
 
 let sdkPromise;
@@ -78,14 +98,14 @@ function normalizeSmsDeliveryReport(payload = {}) {
   };
 }
 
-async function sendPaymentConfirmation({ phone, amount, currency = 'TZS', transactionId, product }) {
+async function sendPaymentConfirmation({ phone, amount, currency = 'TZS', transactionId, product, serviceType }) {
   const normalizedPhone = normalizePhone(phone);
   if (!/^255[67]\d{8}$/.test(normalizedPhone)) return { sent: false, skipped: true, reason: 'Namba ya simu si sahihi.' };
 
   const client = await getClient();
   if (!client) return { sent: false, skipped: true, reason: 'SMSTAPSA_API_KEY is not configured.' };
 
-  const message = buildPaymentMessage({ amount, currency, transactionId, product });
+  const message = buildPaymentMessage({ amount, currency, transactionId, product, serviceType });
   const result = await getSendSmsMethod(client)(
     { phoneNumbers: [normalizedPhone], message, senderId: getSenderId() }
   );
@@ -132,4 +152,4 @@ async function sendTextMessage({ phoneNumbers, message }) {
   };
 }
 
-module.exports = { normalizePhone, buildPaymentMessage, normalizeSmsDeliveryReport, sendPaymentConfirmation, sendTextMessage };
+module.exports = { normalizePhone, buildLoginMessage, buildPaymentMessage, normalizeSmsDeliveryReport, sendPaymentConfirmation, sendTextMessage };
