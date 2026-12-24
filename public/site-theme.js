@@ -1,28 +1,25 @@
 (function () {
   const themeNames = ['classic', 'christmas', 'ocean', 'aurora'];
   const cacheKey = 'siteThemeSettings';
-  const defaultSettings = { theme: 'christmas', christmasAnimation: true, seasonalEnabled: true };
+  const defaultSettings = { theme: 'christmas', christmasAnimation: true, festiveEnabled: true };
 
   function applySiteTheme(settings) {
-    const seasonalEnabled = settings?.seasonalEnabled !== false;
-    const selectedTheme = themeNames.includes(settings?.theme) ? settings.theme : 'christmas';
-    const theme = seasonalEnabled || selectedTheme !== 'christmas' ? selectedTheme : 'classic';
-    const animation = seasonalEnabled && Boolean(settings?.christmasAnimation);
+    const selectedTheme = themeNames.includes(settings?.theme) ? settings.theme : 'classic';
+    const festiveEnabled = settings?.festiveEnabled !== false;
+    const theme = selectedTheme === 'christmas' && !festiveEnabled ? 'classic' : selectedTheme;
+    const animation = festiveEnabled && Boolean(settings?.christmasAnimation) && selectedTheme === 'christmas';
     document.body.dataset.siteTheme = theme;
-    document.body.dataset.seasonalEnabled = seasonalEnabled ? 'on' : 'off';
     document.body.dataset.christmasAnimation = animation ? 'on' : 'off';
     document.getElementById('christmasSnow')?.remove();
-    document.getElementById('seasonalGreeting')?.remove();
+    document.getElementById('festiveBanner')?.remove();
 
-    if (seasonalEnabled) {
-      const greeting = document.createElement('div');
-      greeting.id = 'seasonalGreeting';
-      greeting.className = 'seasonal-greeting';
-      greeting.setAttribute('role', 'note');
-      greeting.innerHTML = '<span class="seasonal-greeting-stars" aria-hidden="true">✦</span><span>Heri ya Krismasi <span aria-hidden="true">·</span> Heri ya Mwaka Mpya 2027</span><span class="seasonal-greeting-stars" aria-hidden="true">✦</span>';
-      const pageRoot = document.querySelector('.admin-shell, .app-shell, .auth-layout') || document.body.firstElementChild;
-      if (pageRoot) document.body.insertBefore(greeting, pageRoot);
-      else document.body.appendChild(greeting);
+    if (festiveEnabled) {
+      const banner = document.createElement('div');
+      banner.id = 'festiveBanner';
+      banner.className = 'festive-banner';
+      banner.setAttribute('role', 'status');
+      banner.innerHTML = '<span aria-hidden="true">✦</span><span>Heri ya Krismasi <i aria-hidden="true">·</i> Happy New Year</span><span aria-hidden="true">✦</span>';
+      document.body.prepend(banner);
     }
 
     if (!animation || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

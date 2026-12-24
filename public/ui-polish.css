@@ -612,13 +612,6 @@ body.light-mode[data-site-theme="aurora"] { --ui-canvas: #f1f3f7; --ui-surface: 
 
 body[data-site-theme] .glass, body[data-site-theme] .hero-panel, body[data-site-theme] .side-nav, body[data-site-theme] .admin-side-nav { color: var(--ui-ink) !important; background: var(--ui-surface) !important; }
 
-.seasonal-greeting { position: relative; z-index: 39; display: flex; min-height: 40px; align-items: center; justify-content: center; gap: .7rem; padding: .45rem 1rem; color: #fff9e9; background: linear-gradient(100deg, #176b4b, #1e513d 38%, #87333b 100%); font-size: .78rem; font-weight: 700; text-align: center; }
-.seasonal-greeting-stars { color: #f4d37a; animation: seasonal-twinkle 2.4s ease-in-out infinite alternate; }
-.seasonal-greeting-stars:last-child { animation-delay: 1.2s; }
-@keyframes seasonal-twinkle { to { opacity: .38; transform: scale(.82); } }
-body[data-page="auth"] .seasonal-greeting + .auth-layout { min-height: calc(100dvh - 40px); }
-@media (max-width: 480px) { .seasonal-greeting { min-height: 38px; gap: .45rem; padding-inline: .5rem; font-size: .68rem; } }
-
 .theme-choice { display: flex; min-height: 82px; align-items: center; gap: .8rem; border: 1px solid var(--ui-border); border-radius: 8px; padding: .75rem; color: var(--ui-ink); cursor: pointer; }
 .theme-choice:has(input:checked) { border-color: var(--ui-accent); box-shadow: 0 0 0 1px var(--ui-accent); }
 .theme-choice input { width: 1rem; min-height: 1rem; flex: 0 0 auto; accent-color: var(--ui-accent); }
@@ -631,6 +624,10 @@ body[data-page="auth"] .seasonal-greeting + .auth-layout { min-height: calc(100d
 .theme-swatch.christmas { background: linear-gradient(135deg, #b9323a 0 48%, #16876c 48%); }
 .theme-swatch.ocean { background: linear-gradient(135deg, #087f8c 0 48%, #176e9b 48%); }
 .theme-swatch.aurora { background: linear-gradient(135deg, #5874d8 0 48%, #148c83 48%); }
+
+.festive-banner { position: relative; z-index: 45; display: flex; min-height: 38px; align-items: center; justify-content: center; gap: .8rem; border-bottom: 1px solid rgba(244,222,173,.24); padding: .45rem 1rem; color: #fff8e8; background: linear-gradient(100deg, #7d202b, #176b4c 48%, #7d202b); font-size: .74rem; font-weight: 700; text-align: center; }
+.festive-banner > span:first-child, .festive-banner > span:last-child { color: #f1d38b; font-size: .8rem; }
+.festive-banner i { padding-inline: .25rem; color: #efcf80; font-style: normal; }
 
 .christmas-snow { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
 .christmas-snow span { position: absolute; top: -5vh; left: var(--snow-left); color: rgba(255,255,255,.72); font-size: var(--snow-size); line-height: 1; text-shadow: 0 0 8px rgba(255,255,255,.45); animation: christmas-fall var(--snow-duration) var(--snow-delay) linear infinite; }

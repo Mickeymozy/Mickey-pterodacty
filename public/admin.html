@@ -632,6 +632,10 @@
           <h2 class="mt-2 text-2xl font-semibold text-white">Theme na animation</h2>
           <p class="mt-2 max-w-2xl text-sm text-slate-400">Chaguo hili linatumika kwa wageni, watumiaji na admin kwenye login na dashboard.</p>
         </div>
+        <div class="mb-6 flex flex-col gap-3 rounded-lg border border-rose-900/50 bg-rose-950/20 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div><strong class="block text-sm text-white">Christmas na Happy New Year</strong><span id="festiveModeStatus" class="mt-1 block text-xs text-slate-400">Inapakia hali...</span></div>
+          <button id="toggleFestiveModeBtn" type="button" class="shrink-0 rounded-lg bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-600">Zima mapambo</button>
+        </div>
         <fieldset>
           <legend class="mb-3 text-sm font-semibold text-slate-200">Chagua theme</legend>
           <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -643,12 +647,8 @@
         </fieldset>
         <label class="mt-6 flex max-w-xl items-center gap-3 rounded-lg border border-slate-700/70 p-4">
           <input id="christmasAnimationToggle" type="checkbox" class="h-5 w-5 accent-emerald-600" />
-          <span><strong class="block text-sm text-white">Washa snowfall ya Christmas</strong><small class="mt-1 block text-xs text-slate-400">Inaweza kuzimwa kivyake; haitaonekana kwa watumiaji waliowasha reduced motion.</small></span>
+          <span><strong class="block text-sm text-white">Washa snowfall ya Christmas</strong><small class="mt-1 block text-xs text-slate-400">Animation ya theluji inaweza pia kuzimwa kwa kitufe cha mapambo hapo juu.</small></span>
         </label>
-        <div class="mt-4 flex flex-wrap items-center gap-3">
-          <button id="toggleSeasonalCelebrationBtn" type="button" class="rounded-lg border border-rose-500/40 px-4 py-2.5 text-sm font-semibold text-rose-200 transition hover:bg-rose-500/10">Zima Christmas na Mwaka Mpya</button>
-          <span class="text-xs text-slate-400">Kitufe hiki kinasimamia salamu, theme ya Christmas na animations zote.</span>
-        </div>
         <div class="mt-6 flex flex-wrap items-center gap-3">
           <button id="saveSiteThemeBtn" type="button" class="rounded-lg bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-600">Hifadhi muonekano</button>
           <p id="siteThemeStatus" class="text-sm text-slate-400" role="status" aria-live="polite">Inapakia mipangilio...</p>
@@ -678,7 +678,7 @@
 
   <script>
     const API_URL = '/api';
-    let currentSiteThemeSettings = { theme: 'christmas', christmasAnimation: true, seasonalEnabled: true };
+    let siteThemeSettings = { theme: 'christmas', christmasAnimation: true, festiveEnabled: true };
     const adminAccessOverlay = document.getElementById('adminAccessOverlay');
     const uiToast = document.getElementById('uiToast');
     const uiToastMessage = document.getElementById('uiToastMessage');
@@ -891,13 +891,13 @@
         const response = await fetch(`${API_URL}/site-theme`, { cache: 'no-store' });
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message || 'Imeshindikana kusoma theme.');
-        const settings = { ...currentSiteThemeSettings, ...result.data };
-        currentSiteThemeSettings = settings;
+        const settings = result.data;
+        siteThemeSettings = { ...siteThemeSettings, ...settings, festiveEnabled: settings.festiveEnabled !== false };
         const choice = [...document.querySelectorAll('input[name="siteThemeChoice"]')]
           .find((input) => input.value === settings.theme);
         if (choice) choice.checked = true;
         document.getElementById('christmasAnimationToggle').checked = Boolean(settings.christmasAnimation);
-        updateSeasonalCelebrationButton();
+        updateFestiveModeControls();
         if (status) status.textContent = `Theme ya sasa: ${settings.theme}.`;
       } catch (error) {
         if (status) status.textContent = error.message;
@@ -907,32 +907,18 @@
     function previewSiteTheme() {
       const theme = document.querySelector('input[name="siteThemeChoice"]:checked')?.value || 'classic';
       const christmasAnimation = document.getElementById('christmasAnimationToggle')?.checked || false;
-      window.applySiteTheme?.({ theme, christmasAnimation, seasonalEnabled: currentSiteThemeSettings.seasonalEnabled });
+      window.applySiteTheme?.({ theme, christmasAnimation, festiveEnabled: siteThemeSettings.festiveEnabled });
     }
 
-    function updateSeasonalCelebrationButton() {
-      const button = document.getElementById('toggleSeasonalCelebrationBtn');
-      if (!button) return;
-      const enabled = currentSiteThemeSettings.seasonalEnabled !== false;
-      button.textContent = enabled ? 'Zima Christmas na Mwaka Mpya' : 'Washa Christmas na Mwaka Mpya';
-      button.classList.toggle('border-rose-500/40', enabled);
-      button.classList.toggle('text-rose-200', enabled);
-      button.classList.toggle('border-emerald-500/40', !enabled);
-      button.classList.toggle('text-emerald-200', !enabled);
-    }
-
-    async function saveSiteThemeSettings(overrides = {}) {
+    async function saveSiteThemeSettings() {
       const button = document.getElementById('saveSiteThemeBtn');
-      const seasonalButton = document.getElementById('toggleSeasonalCelebrationBtn');
       const status = document.getElementById('siteThemeStatus');
       const payload = {
         theme: document.querySelector('input[name="siteThemeChoice"]:checked')?.value || 'classic',
         christmasAnimation: Boolean(document.getElementById('christmasAnimationToggle')?.checked),
-        seasonalEnabled: currentSiteThemeSettings.seasonalEnabled !== false,
-        ...overrides
+        festiveEnabled: siteThemeSettings.festiveEnabled
       };
       button.disabled = true;
-      seasonalButton.disabled = true;
       if (status) status.textContent = 'Inahifadhi theme...';
       try {
         const response = await fetch(`${API_URL}/site-theme/admin`, {
@@ -942,33 +928,59 @@
         });
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message || 'Imeshindikana kuhifadhi theme.');
-        currentSiteThemeSettings = result.data;
-        document.getElementById('christmasAnimationToggle').checked = Boolean(result.data.christmasAnimation);
-        updateSeasonalCelebrationButton();
+        siteThemeSettings = { ...result.data };
         window.applySiteTheme?.(result.data);
         try { localStorage.setItem('siteThemeSettings', JSON.stringify(result.data)); } catch (error) {}
+        updateFestiveModeControls();
         if (status) status.textContent = result.message;
         notify(result.message, 'success');
       } catch (error) {
         if (status) status.textContent = error.message;
         notify(error.message, 'error');
-        await loadSiteThemeSettings();
       } finally {
         button.disabled = false;
-        seasonalButton.disabled = false;
       }
     }
 
-    function toggleSeasonalCelebration() {
-      const enabled = currentSiteThemeSettings.seasonalEnabled === false;
-      document.getElementById('christmasAnimationToggle').checked = enabled;
-      return saveSiteThemeSettings({ seasonalEnabled: enabled, christmasAnimation: enabled });
+    function updateFestiveModeControls() {
+      const enabled = siteThemeSettings.festiveEnabled !== false;
+      const button = document.getElementById('toggleFestiveModeBtn');
+      const status = document.getElementById('festiveModeStatus');
+      if (button) button.textContent = enabled ? 'Zima Christmas na Mwaka Mpya' : 'Washa Christmas na Mwaka Mpya';
+      if (status) status.textContent = enabled
+        ? 'Salamu, mapambo na snowfall vimewashwa kwa kurasa zote.'
+        : 'Salamu, mapambo na snowfall vimezimwa kwa kurasa zote.';
+    }
+
+    async function toggleFestiveMode() {
+      const button = document.getElementById('toggleFestiveModeBtn');
+      const nextSettings = { ...siteThemeSettings, festiveEnabled: siteThemeSettings.festiveEnabled === false };
+      button.disabled = true;
+      try {
+        const response = await fetch(`${API_URL}/site-theme/admin`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(nextSettings)
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || 'Imeshindikana kubadili mapambo.');
+        siteThemeSettings = { ...result.data };
+        window.applySiteTheme?.(result.data);
+        try { localStorage.setItem('siteThemeSettings', JSON.stringify(result.data)); } catch (error) {}
+        updateFestiveModeControls();
+        notify(result.message, 'success');
+      } catch (error) {
+        notify(error.message, 'error');
+      } finally {
+        button.disabled = false;
+      }
     }
 
     document.querySelectorAll('input[name="siteThemeChoice"]').forEach((input) => input.addEventListener('change', previewSiteTheme));
     document.getElementById('christmasAnimationToggle')?.addEventListener('change', previewSiteTheme);
     document.getElementById('saveSiteThemeBtn')?.addEventListener('click', saveSiteThemeSettings);
-    document.getElementById('toggleSeasonalCelebrationBtn')?.addEventListener('click', toggleSeasonalCelebration);
+    document.getElementById('toggleFestiveModeBtn')?.addEventListener('click', toggleFestiveMode);
+    updateFestiveModeControls();
     loadSiteThemeSettings();
 
     async function generatePaymentApiSecrets() {
