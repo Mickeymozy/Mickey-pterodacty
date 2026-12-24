@@ -595,6 +595,41 @@ form .grid {
   display: none !important;
 }
 
+body[data-site-theme="classic"] { --ui-accent: #e45b48; --ui-accent-soft: #fff0eb; --ui-cyan: #087f8c; }
+body[data-site-theme="christmas"] { --ui-accent: #b9323a; --ui-accent-soft: rgba(185,50,58,.12); --ui-cyan: #16876c; --ui-border: rgba(25,93,67,.2); }
+body:not(.light-mode)[data-site-theme="christmas"] { --ui-canvas: #10211b; --ui-surface: #172e25; --ui-ink: #f6f3e9; --ui-muted: #b6c9bc; background: #10211b !important; background-image: radial-gradient(ellipse at 12% 0%, rgba(185,50,58,.15), transparent 36%), radial-gradient(ellipse at 92% 8%, rgba(200,164,83,.1), transparent 30%), linear-gradient(145deg, #10211b, #17281f 58%, #101c19) !important; }
+body.light-mode[data-site-theme="christmas"] { --ui-canvas: #f3f5ec; --ui-surface: #fffefa; --ui-ink: #263b31; --ui-muted: #607466; background: #f3f5ec !important; background-image: radial-gradient(ellipse at 10% 0%, rgba(185,50,58,.08), transparent 38%), linear-gradient(145deg, #f7f5ec, #eaf2e9) !important; }
+body[data-site-theme="christmas"] .glass, body[data-site-theme="christmas"] .hero-panel { border-color: rgba(42,119,83,.25) !important; }
+body[data-site-theme="christmas"] .tab-button.active, body[data-site-theme="christmas"] .tab-btn.active, body[data-site-theme="christmas"] .side-nav-link.active, body[data-site-theme="christmas"] .admin-side-link.active { background: #b9323a !important; border-color: #b9323a !important; box-shadow: 0 7px 20px rgba(185,50,58,.2) !important; }
+
+body[data-site-theme="ocean"] { --ui-accent: #087f8c; --ui-accent-soft: rgba(8,127,140,.12); --ui-cyan: #176e9b; }
+body:not(.light-mode)[data-site-theme="ocean"] { --ui-canvas: #10252c; --ui-surface: #18343d; --ui-ink: #eef8f7; --ui-muted: #aac3c7; background: #10252c !important; background-image: radial-gradient(ellipse at 85% 0%, rgba(8,127,140,.22), transparent 40%), linear-gradient(145deg, #10252c, #19363e 56%, #122b35) !important; }
+body.light-mode[data-site-theme="ocean"] { --ui-canvas: #edf5f3; --ui-surface: #ffffff; --ui-ink: #203b40; --ui-muted: #5e777d; background: #edf5f3 !important; background-image: radial-gradient(ellipse at 85% 0%, rgba(8,127,140,.09), transparent 40%), linear-gradient(145deg, #f6f9f6, #e7f1f2) !important; }
+
+body[data-site-theme="aurora"] { --ui-accent: #5874d8; --ui-accent-soft: rgba(88,116,216,.12); --ui-cyan: #148c83; }
+body:not(.light-mode)[data-site-theme="aurora"] { --ui-canvas: #1b2030; --ui-surface: #272d40; --ui-ink: #f0f1fa; --ui-muted: #b6bdd2; background: #1b2030 !important; background-image: radial-gradient(ellipse at 12% 0%, rgba(31,164,143,.2), transparent 38%), radial-gradient(ellipse at 92% 8%, rgba(88,116,216,.18), transparent 34%), linear-gradient(145deg, #1b2030, #202b3a 60%, #1d2634) !important; }
+body.light-mode[data-site-theme="aurora"] { --ui-canvas: #f1f3f7; --ui-surface: #ffffff; --ui-ink: #2c3447; --ui-muted: #68738b; background: #f1f3f7 !important; background-image: radial-gradient(ellipse at 12% 0%, rgba(31,164,143,.1), transparent 38%), radial-gradient(ellipse at 92% 8%, rgba(88,116,216,.08), transparent 34%) !important; }
+
+body[data-site-theme] .glass, body[data-site-theme] .hero-panel, body[data-site-theme] .side-nav, body[data-site-theme] .admin-side-nav { color: var(--ui-ink) !important; background: var(--ui-surface) !important; }
+
+.theme-choice { display: flex; min-height: 82px; align-items: center; gap: .8rem; border: 1px solid var(--ui-border); border-radius: 8px; padding: .75rem; color: var(--ui-ink); cursor: pointer; }
+.theme-choice:has(input:checked) { border-color: var(--ui-accent); box-shadow: 0 0 0 1px var(--ui-accent); }
+.theme-choice input { width: 1rem; min-height: 1rem; flex: 0 0 auto; accent-color: var(--ui-accent); }
+#christmasAnimationToggle { width: 1.25rem; min-height: 1.25rem; flex: 0 0 auto; accent-color: var(--ui-accent); }
+.theme-choice strong, .theme-choice small { display: block; }
+.theme-choice strong { font-size: .85rem; }
+.theme-choice small { margin-top: .2rem; color: var(--ui-muted); font-size: .7rem; }
+.theme-swatch { display: block; width: 2.5rem; height: 2.5rem; flex: 0 0 auto; border: 1px solid rgba(0,0,0,.12); border-radius: 7px; }
+.theme-swatch.classic { background: linear-gradient(135deg, #e45b48 0 48%, #087f8c 48%); }
+.theme-swatch.christmas { background: linear-gradient(135deg, #b9323a 0 48%, #16876c 48%); }
+.theme-swatch.ocean { background: linear-gradient(135deg, #087f8c 0 48%, #176e9b 48%); }
+.theme-swatch.aurora { background: linear-gradient(135deg, #5874d8 0 48%, #148c83 48%); }
+
+.christmas-snow { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
+.christmas-snow span { position: absolute; top: -5vh; left: var(--snow-left); color: rgba(255,255,255,.72); font-size: var(--snow-size); line-height: 1; text-shadow: 0 0 8px rgba(255,255,255,.45); animation: christmas-fall var(--snow-duration) var(--snow-delay) linear infinite; }
+@keyframes christmas-fall { to { transform: translate3d(var(--snow-drift), 110vh, 0) rotate(240deg); } }
+@media (prefers-reduced-motion: reduce) { .christmas-snow { display: none; } }
+
 /* Page-level visual identity */
 body[data-page="admin"] header.glass,
 body[data-page="dashboard"] header.glass {

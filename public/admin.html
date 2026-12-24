@@ -101,6 +101,7 @@
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
   </style>
   <link rel="stylesheet" href="/ui-polish.css" />
+  <script src="/site-theme.js" defer></script>
 </head>
 <body class="min-h-screen bg-[#101315] text-slate-50" data-page="admin">
   <div id="adminAccessOverlay" class="fixed inset-0 z-[110] hidden items-center justify-center bg-slate-950/70 px-4 py-8 backdrop-blur-md">
@@ -151,6 +152,7 @@
         <p class="admin-side-label mt-5">System</p>
         <button class="admin-side-link" data-admin-tab="activity"><span>≡</span><span>Activity</span></button>
         <button class="admin-side-link" data-admin-tab="supportAdminTab"><span>?</span><span>Support</span></button>
+        <button class="admin-side-link" data-admin-tab="siteAppearance"><span>◐</span><span>Muonekano</span></button>
       </nav>
     </aside>
     <main class="min-w-0">
@@ -623,6 +625,33 @@
       </div>
     </div>
 
+    <div id="siteAppearance" class="tab-content admin-section">
+      <section class="glass p-6 sm:p-8">
+        <div class="mb-6">
+          <p class="text-xs font-bold uppercase text-emerald-300">Muonekano wa mfumo</p>
+          <h2 class="mt-2 text-2xl font-semibold text-white">Theme na animation</h2>
+          <p class="mt-2 max-w-2xl text-sm text-slate-400">Chaguo hili linatumika kwa wageni, watumiaji na admin kwenye login na dashboard.</p>
+        </div>
+        <fieldset>
+          <legend class="mb-3 text-sm font-semibold text-slate-200">Chagua theme</legend>
+          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <label class="theme-choice"><input type="radio" name="siteThemeChoice" value="classic" /><span class="theme-swatch classic" aria-hidden="true"></span><span><strong>Classic</strong><small>Matumbawe na teal</small></span></label>
+            <label class="theme-choice"><input type="radio" name="siteThemeChoice" value="christmas" /><span class="theme-swatch christmas" aria-hidden="true"></span><span><strong>Christmas</strong><small>Kijani cha msimu na nyekundu</small></span></label>
+            <label class="theme-choice"><input type="radio" name="siteThemeChoice" value="ocean" /><span class="theme-swatch ocean" aria-hidden="true"></span><span><strong>Ocean</strong><small>Cyan na bahari</small></span></label>
+            <label class="theme-choice"><input type="radio" name="siteThemeChoice" value="aurora" /><span class="theme-swatch aurora" aria-hidden="true"></span><span><strong>Aurora</strong><small>Indigo na kijani</small></span></label>
+          </div>
+        </fieldset>
+        <label class="mt-6 flex max-w-xl items-center gap-3 rounded-lg border border-slate-700/70 p-4">
+          <input id="christmasAnimationToggle" type="checkbox" class="h-5 w-5 accent-emerald-600" />
+          <span><strong class="block text-sm text-white">Washa snowfall ya Christmas</strong><small class="mt-1 block text-xs text-slate-400">Inaweza kuzimwa kivyake; haitaonekana kwa watumiaji waliowasha reduced motion.</small></span>
+        </label>
+        <div class="mt-6 flex flex-wrap items-center gap-3">
+          <button id="saveSiteThemeBtn" type="button" class="rounded-lg bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-600">Hifadhi muonekano</button>
+          <p id="siteThemeStatus" class="text-sm text-slate-400" role="status" aria-live="polite">Inapakia mipangilio...</p>
+        </div>
+      </section>
+    </div>
+
     <div id="activity" class="tab-content admin-section">
       <div class="glass rounded-2xl p-6">
         <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -790,6 +819,7 @@
       if(tabName === 'users') loadAdminScheduledSms();
       if(tabName === 'activity') loadAuditLogs();
       if(tabName === 'paymentApi') loadPaymentApiConfig();
+      if(tabName === 'siteAppearance') loadSiteThemeSettings();
     }
 
     function setupAdminWorkspaceSearch() {
@@ -849,6 +879,63 @@
         notify(error.message, 'error');
       }
     }
+
+    async function loadSiteThemeSettings() {
+      const status = document.getElementById('siteThemeStatus');
+      try {
+        const response = await fetch(`${API_URL}/site-theme`, { cache: 'no-store' });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || 'Imeshindikana kusoma theme.');
+        const settings = result.data;
+        const choice = [...document.querySelectorAll('input[name="siteThemeChoice"]')]
+          .find((input) => input.value === settings.theme);
+        if (choice) choice.checked = true;
+        document.getElementById('christmasAnimationToggle').checked = Boolean(settings.christmasAnimation);
+        if (status) status.textContent = `Theme ya sasa: ${settings.theme}.`;
+      } catch (error) {
+        if (status) status.textContent = error.message;
+      }
+    }
+
+    function previewSiteTheme() {
+      const theme = document.querySelector('input[name="siteThemeChoice"]:checked')?.value || 'classic';
+      const christmasAnimation = document.getElementById('christmasAnimationToggle')?.checked || false;
+      window.applySiteTheme?.({ theme, christmasAnimation });
+    }
+
+    async function saveSiteThemeSettings() {
+      const button = document.getElementById('saveSiteThemeBtn');
+      const status = document.getElementById('siteThemeStatus');
+      const payload = {
+        theme: document.querySelector('input[name="siteThemeChoice"]:checked')?.value || 'classic',
+        christmasAnimation: Boolean(document.getElementById('christmasAnimationToggle')?.checked)
+      };
+      button.disabled = true;
+      if (status) status.textContent = 'Inahifadhi theme...';
+      try {
+        const response = await fetch(`${API_URL}/site-theme/admin`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || 'Imeshindikana kuhifadhi theme.');
+        window.applySiteTheme?.(result.data);
+        try { localStorage.setItem('siteThemeSettings', JSON.stringify(result.data)); } catch (error) {}
+        if (status) status.textContent = result.message;
+        notify(result.message, 'success');
+      } catch (error) {
+        if (status) status.textContent = error.message;
+        notify(error.message, 'error');
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    document.querySelectorAll('input[name="siteThemeChoice"]').forEach((input) => input.addEventListener('change', previewSiteTheme));
+    document.getElementById('christmasAnimationToggle')?.addEventListener('change', previewSiteTheme);
+    document.getElementById('saveSiteThemeBtn')?.addEventListener('click', saveSiteThemeSettings);
+    loadSiteThemeSettings();
 
     async function generatePaymentApiSecrets() {
       const button = document.getElementById('generatePaymentApiSecretsBtn');
