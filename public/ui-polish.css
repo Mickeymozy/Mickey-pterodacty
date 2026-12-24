@@ -612,6 +612,13 @@ body.light-mode[data-site-theme="aurora"] { --ui-canvas: #f1f3f7; --ui-surface: 
 
 body[data-site-theme] .glass, body[data-site-theme] .hero-panel, body[data-site-theme] .side-nav, body[data-site-theme] .admin-side-nav { color: var(--ui-ink) !important; background: var(--ui-surface) !important; }
 
+.seasonal-greeting { position: relative; z-index: 39; display: flex; min-height: 40px; align-items: center; justify-content: center; gap: .7rem; padding: .45rem 1rem; color: #fff9e9; background: linear-gradient(100deg, #176b4b, #1e513d 38%, #87333b 100%); font-size: .78rem; font-weight: 700; text-align: center; }
+.seasonal-greeting-stars { color: #f4d37a; animation: seasonal-twinkle 2.4s ease-in-out infinite alternate; }
+.seasonal-greeting-stars:last-child { animation-delay: 1.2s; }
+@keyframes seasonal-twinkle { to { opacity: .38; transform: scale(.82); } }
+body[data-page="auth"] .seasonal-greeting + .auth-layout { min-height: calc(100dvh - 40px); }
+@media (max-width: 480px) { .seasonal-greeting { min-height: 38px; gap: .45rem; padding-inline: .5rem; font-size: .68rem; } }
+
 .theme-choice { display: flex; min-height: 82px; align-items: center; gap: .8rem; border: 1px solid var(--ui-border); border-radius: 8px; padding: .75rem; color: var(--ui-ink); cursor: pointer; }
 .theme-choice:has(input:checked) { border-color: var(--ui-accent); box-shadow: 0 0 0 1px var(--ui-accent); }
 .theme-choice input { width: 1rem; min-height: 1rem; flex: 0 0 auto; accent-color: var(--ui-accent); }

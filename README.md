@@ -233,6 +233,8 @@ After payment is confirmed by the provider API, webhook, or admin approval, the 
 
 Scheduled SMS are stored in MongoDB. Persistent hosts such as Render process due messages with the in-process scheduler. Vercel uses the included one-minute Cron at `/api/cron/scheduled-sms`; configure `CRON_SECRET` in the Vercel project environment, and use a Vercel plan that supports one-minute Cron schedules. The cron endpoint rejects requests without the matching bearer token.
 
+The login, dashboard, and admin pages share a global seasonal greeting and theme. Admins can choose Classic, Christmas, Ocean, or Aurora in the Muonekano panel, and one button turns the Christmas/New Year greeting and seasonal effects off or back on. The setting is stored in MongoDB and refreshed by open pages.
+
 Configure the SMSTAPSA Delivery Webhook URL as `https://YOUR_DOMAIN/api/sms/delivery/SMSTAPSA_DELIVERY_WEBHOOK_TOKEN` in the SMSTAPSA dashboard. The route accepts `sms.delivery` reports and updates delivery status for payment confirmations by provider `messageId`. Keep the token private and rotate it if the callback URL is exposed.
 
 Security email alerts are sent after at least three failed login attempts in 15 minutes or when the optional IPinfo lookup flags a foreign-country, VPN, proxy, Tor, or hosting IP. Set `IPINFO_TOKEN` to enable those IP checks; without it, repeated failed attempts still trigger alerts.

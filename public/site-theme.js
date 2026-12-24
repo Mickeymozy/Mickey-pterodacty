@@ -1,14 +1,29 @@
 (function () {
   const themeNames = ['classic', 'christmas', 'ocean', 'aurora'];
   const cacheKey = 'siteThemeSettings';
-  const defaultSettings = { theme: 'classic', christmasAnimation: false };
+  const defaultSettings = { theme: 'christmas', christmasAnimation: true, seasonalEnabled: true };
 
   function applySiteTheme(settings) {
-    const theme = themeNames.includes(settings?.theme) ? settings.theme : 'classic';
-    const animation = Boolean(settings?.christmasAnimation) && theme === 'christmas';
+    const seasonalEnabled = settings?.seasonalEnabled !== false;
+    const selectedTheme = themeNames.includes(settings?.theme) ? settings.theme : 'christmas';
+    const theme = seasonalEnabled || selectedTheme !== 'christmas' ? selectedTheme : 'classic';
+    const animation = seasonalEnabled && Boolean(settings?.christmasAnimation);
     document.body.dataset.siteTheme = theme;
+    document.body.dataset.seasonalEnabled = seasonalEnabled ? 'on' : 'off';
     document.body.dataset.christmasAnimation = animation ? 'on' : 'off';
     document.getElementById('christmasSnow')?.remove();
+    document.getElementById('seasonalGreeting')?.remove();
+
+    if (seasonalEnabled) {
+      const greeting = document.createElement('div');
+      greeting.id = 'seasonalGreeting';
+      greeting.className = 'seasonal-greeting';
+      greeting.setAttribute('role', 'note');
+      greeting.innerHTML = '<span class="seasonal-greeting-stars" aria-hidden="true">✦</span><span>Heri ya Krismasi <span aria-hidden="true">·</span> Heri ya Mwaka Mpya 2027</span><span class="seasonal-greeting-stars" aria-hidden="true">✦</span>';
+      const pageRoot = document.querySelector('.admin-shell, .app-shell, .auth-layout') || document.body.firstElementChild;
+      if (pageRoot) document.body.insertBefore(greeting, pageRoot);
+      else document.body.appendChild(greeting);
+    }
 
     if (!animation || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const snow = document.createElement('div');
