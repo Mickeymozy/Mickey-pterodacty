@@ -51,9 +51,10 @@ async function getClient() {
   sdkPromise ||= import('sms-bulk-tz').then((sdk) => {
     const TapsaSMS = [sdk.TapsaSMS, sdk.default, sdk.SmsBulkTz].find((candidate) => typeof candidate === 'function');
     if (!TapsaSMS) throw new Error('sms-bulk-tz TapsaSMS constructor was not found.');
+    const baseUrl = process.env.SMSTAPSA_BASE_URL || process.env.TAPSA_BASE_URL || 'https://api.smstapsa.my.id';
     return new TapsaSMS({
       apiKey,
-      baseUrl: 'https://api.smstapsa.my.id',
+      baseUrl,
       timeout: Number(process.env.SMSTAPSA_TIMEOUT_MS || process.env.TAPSA_TIMEOUT_MS || 30000)
     });
   }).catch((error) => {
