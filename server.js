@@ -48,6 +48,20 @@ require('./config/passport')(passport);
 // IMEREKEBISHWA: 'trust proxy' imewekwa kuwa true ili kuruhusu Cloudflare/Nginx kupitisha secure cookies vizuri
 app.set('trust proxy', true);
 
+app.get(['/api/status', '/api/health'], (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    success: true,
+    status: 'ok',
+    databaseConfigured: Boolean(process.env.MONGODB_URI),
+    environment: process.env.NODE_ENV || 'development'
+  });
+});
+
+app.get('/', (req, res) => {
+  res.redirect('/login.html');
+});
+
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
@@ -77,7 +91,7 @@ app.use(express.urlencoded({ extended: true }));
 let sessionStore = null;
 const mongoUri = process.env.MONGODB_URI || '';
 const hasValidMongoUri = /^mongodb(?:\+srv)?:\/\//i.test(mongoUri);
-if (hasValidMongoUri) {
+if (hasValidMongoUri && !process.env.VERCEL) {
   try {
     sessionStore = MongoStore.create({
       mongoUrl: mongoUri,
@@ -130,11 +144,6 @@ app.use((req, res, next) => {
 // ============================================
 // 4. ROUTES
 // ============================================
-app.get('/', (req, res) => {
-  if (req.isAuthenticated()) return res.redirect('/dashboard.html');
-  return res.redirect('/login.html');
-});
-
 app.use('/', authRoutes);
 app.use('/', apiRoutes);
 app.use('/api', packagesRouter);
@@ -145,16 +154,6 @@ app.use('/api/site-theme', siteThemeRouter);
 app.use('/api/bot-scripts', botScriptsRouter);
 app.use('/api/support', supportRouter);
 app.use('/api/user', userRouter);
-
-app.get(['/api/status', '/api/health'], (req, res) => {
-  res.set('Cache-Control', 'no-store');
-  res.json({
-    success: true,
-    status: 'ok',
-    databaseConfigured: Boolean(process.env.MONGODB_URI),
-    environment: process.env.NODE_ENV || 'development'
-  });
-});
 
 app.get('/api/cron/scheduled-sms', async (req, res) => {
   const cronSecret = process.env.CRON_SECRET;
