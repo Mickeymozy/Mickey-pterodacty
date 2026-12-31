@@ -628,11 +628,27 @@ body[data-site-theme] .glass, body[data-site-theme] .hero-panel, body[data-site-
 .festive-banner { position: relative; z-index: 45; display: flex; min-height: 38px; align-items: center; justify-content: center; gap: .8rem; border-bottom: 1px solid rgba(244,222,173,.24); padding: .45rem 1rem; color: #fff8e8; background: linear-gradient(100deg, #7d202b, #176b4c 48%, #7d202b); font-size: .74rem; font-weight: 700; text-align: center; }
 .festive-banner > span:first-child, .festive-banner > span:last-child { color: #f1d38b; font-size: .8rem; }
 .festive-banner i { padding-inline: .25rem; color: #efcf80; font-style: normal; }
+.festive-banner span:nth-child(2) { max-width: calc(100vw - 5rem); line-height: 1.25; }
+.new-year-banner { min-height: 44px; background: linear-gradient(100deg, #153f35, #b9323a 52%, #153f35); box-shadow: 0 8px 28px rgba(185,50,58,.16); }
+.new-year-banner > span:nth-child(2) { font-size: .82rem; letter-spacing: 0; }
+.new-year-celebration { position: fixed; inset: 0; z-index: 39; overflow: hidden; pointer-events: none; }
+.new-year-celebration span { position: absolute; left: var(--spark-x); top: 18%; width: 5px; height: 5px; border-radius: 50%; background: var(--spark-color); box-shadow: 0 0 12px var(--spark-color); animation: new-year-spark 3.8s var(--spark-delay) ease-out infinite; }
+@keyframes new-year-spark {
+  0% { opacity: 0; transform: translateY(25vh) scale(.2); box-shadow: 0 0 4px var(--spark-color); }
+  18% { opacity: 1; transform: translateY(0) scale(1); }
+  38% { opacity: 1; box-shadow: 0 -24px 0 var(--spark-color), 24px 0 0 var(--spark-color), 0 24px 0 var(--spark-color), -24px 0 0 var(--spark-color), 17px 17px 0 var(--spark-color), -17px -17px 0 var(--spark-color); }
+  54%, 100% { opacity: 0; transform: translateY(8vh) scale(.35); }
+}
 
 .christmas-snow { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
 .christmas-snow span { position: absolute; top: -5vh; left: var(--snow-left); color: rgba(255,255,255,.72); font-size: var(--snow-size); line-height: 1; text-shadow: 0 0 8px rgba(255,255,255,.45); animation: christmas-fall var(--snow-duration) var(--snow-delay) linear infinite; }
 @keyframes christmas-fall { to { transform: translate3d(var(--snow-drift), 110vh, 0) rotate(240deg); } }
-@media (prefers-reduced-motion: reduce) { .christmas-snow { display: none; } }
+@media (max-width: 640px) {
+  .festive-banner { min-height: 36px; gap: .45rem; padding-inline: .55rem; font-size: .68rem; }
+  .festive-banner > span:first-child, .festive-banner > span:last-child { font-size: .65rem; }
+  .new-year-banner { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .christmas-snow, .new-year-celebration { display: none; } }
 
 /* Page-level visual identity */
 body[data-page="admin"] header.glass,
