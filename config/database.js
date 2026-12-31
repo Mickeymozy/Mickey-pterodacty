@@ -1,8 +1,8 @@
 const mongoose = require('mongoose');
 
 const connectDB = async () => {
-  if (!process.env.MONGODB_URI) {
-    console.warn('⚠️ MONGODB_URI is not set. Skipping DB connection.');
+  if (!/^mongodb(?:\+srv)?:\/\//i.test(process.env.MONGODB_URI || '')) {
+    console.warn('⚠️ MONGODB_URI is not set or is invalid. Skipping DB connection.');
     return null;
   }
 

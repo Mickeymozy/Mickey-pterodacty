@@ -75,10 +75,12 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 let sessionStore = null;
-if (process.env.MONGODB_URI) {
+const mongoUri = process.env.MONGODB_URI || '';
+const hasValidMongoUri = /^mongodb(?:\+srv)?:\/\//i.test(mongoUri);
+if (hasValidMongoUri) {
   try {
     sessionStore = MongoStore.create({
-      mongoUrl: process.env.MONGODB_URI,
+      mongoUrl: mongoUri,
       collectionName: 'sessions',
       ttl: 24 * 60 * 60,
       autoRemove: 'native'
@@ -128,6 +130,11 @@ app.use((req, res, next) => {
 // ============================================
 // 4. ROUTES
 // ============================================
+app.get('/', (req, res) => {
+  if (req.isAuthenticated()) return res.redirect('/dashboard.html');
+  return res.redirect('/login.html');
+});
+
 app.use('/', authRoutes);
 app.use('/', apiRoutes);
 app.use('/api', packagesRouter);
@@ -192,10 +199,6 @@ app.get('/admin', requireAuth, requireAdmin, (req, res) => {
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
-
-app.get('/', requireAuth, (req, res) => {
-  res.redirect('/dashboard.html');
-});
 
 // ============================================
 // 5. ERROR HANDLER

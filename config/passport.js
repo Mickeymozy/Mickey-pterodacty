@@ -13,9 +13,10 @@ module.exports = function(passport) {
   passport.deserializeUser(async (id, done) => {
     try {
       const user = await User.findById(id);
-      done(null, user);
+      done(null, user || false);
     } catch (err) {
-      done(err, null);
+      console.warn('Session user could not be restored:', err.message);
+      done(null, false);
     }
   });
 
