@@ -32,8 +32,10 @@ const PORT = process.env.PORT || 3000;
 connectDB().catch((err) => {
   console.error('❌ DB startup failed:', err);
 });
-startBillingAutomation();
-startScheduledSmsAutomation();
+if (!process.env.VERCEL) {
+  startBillingAutomation();
+  startScheduledSmsAutomation();
+}
 
 // ============================================
 // 2. PASSPORT CONFIG
@@ -72,20 +74,32 @@ app.use((req, res, next) => {
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-const sessionStore = process.env.MONGODB_URI
-  ? MongoStore.create({
+let sessionStore = null;
+if (process.env.MONGODB_URI) {
+  try {
+    sessionStore = MongoStore.create({
       mongoUrl: process.env.MONGODB_URI,
       collectionName: 'sessions',
       ttl: 24 * 60 * 60,
       autoRemove: 'native'
-    })
-  : null;
+    });
+  } catch (error) {
+    console.error('❌ Mongo session store could not be created:', error.message);
+  }
+}
 
 // IMEREKEBISHWA: Mipangilio thabiti ya session kwa ajili ya Live Domain (HTTPS)
 const isProduction = process.env.NODE_ENV === 'production';
+const sessionSecret = process.env.SESSION_SECRET
+  || process.env.CRON_SECRET
+  || 'mickeypanel-vercel-development-fallback-change-in-production';
+
+if (isProduction && !process.env.SESSION_SECRET) {
+  console.warn('⚠️ SESSION_SECRET is not configured. Using fallback session secret; configure a stable secret in Vercel.');
+}
 
 app.use(session({
-  secret: process.env.SESSION_SECRET || (isProduction ? (() => { throw new Error('SESSION_SECRET is required in production.'); })() : 'development-only-session-secret'),
+  secret: sessionSecret,
   resave: true, // Imewekwa true ili kuzuia session kufutika mapema kwenye baadhi ya hosting
   saveUninitialized: false,
   store: sessionStore || undefined,
@@ -124,6 +138,16 @@ app.use('/api/site-theme', siteThemeRouter);
 app.use('/api/bot-scripts', botScriptsRouter);
 app.use('/api/support', supportRouter);
 app.use('/api/user', userRouter);
+
+app.get(['/api/status', '/api/health'], (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    success: true,
+    status: 'ok',
+    databaseConfigured: Boolean(process.env.MONGODB_URI),
+    environment: process.env.NODE_ENV || 'development'
+  });
+});
 
 app.get('/api/cron/scheduled-sms', async (req, res) => {
   const cronSecret = process.env.CRON_SECRET;
