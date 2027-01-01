@@ -145,6 +145,25 @@ if (hasValidMongoUri) {
   }
 }
 
+app.use((req, res, next) => {
+  const needsDatabase = /^\/(?:api|auth)(?:\/|$)/.test(req.path) || req.path === '/logout';
+  if (!needsDatabase) return next();
+
+  connectDB().then((connection) => {
+    if (connection && mongoose.connection.readyState === 1) return next();
+    if (req.path.startsWith('/api/')) {
+      return res.status(503).json({ success: false, message: 'Database is unavailable. Try again shortly.' });
+    }
+    return res.redirect('/login.html?tab=login&error=db');
+  }).catch((error) => {
+    console.error('Database readiness before session failed:', error.message);
+    if (req.path.startsWith('/api/')) {
+      return res.status(503).json({ success: false, message: 'Database is unavailable. Try again shortly.' });
+    }
+    return res.redirect('/login.html?tab=login&error=db');
+  });
+});
+
 // IMEREKEBISHWA: Mipangilio thabiti ya session kwa ajili ya Live Domain (HTTPS)
 const isProduction = process.env.NODE_ENV === 'production';
 const sessionSecret = process.env.SESSION_SECRET

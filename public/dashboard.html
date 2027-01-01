@@ -1031,9 +1031,14 @@
 
     async function loadUser() {
       try {
-        const res = await fetch('/api/me');
+        const res = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
+        if (res.status === 401) {
+          window.location.replace('/login.html?error=account_offline');
+          return;
+        }
         if (!res.ok) {
-          throw new Error('Session expired or account unavailable');
+          showToast('Huduma ya akaunti haipatikani kwa sasa. Session yako haijafutwa; jaribu upya baada ya muda mfupi.', 'error');
+          return;
         }
         const data = await res.json();
         userName.textContent = data.user.displayName || data.user.username;
@@ -1056,7 +1061,7 @@
           if (!phoneSetupRequired) openServerGuide();
         }
       } catch (e) {
-        window.location.href = '/login.html?error=account_offline';
+        showToast('Imeshindikana kuwasiliana na huduma ya akaunti. Session yako haijafutwa.', 'error');
       }
     }
 
