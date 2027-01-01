@@ -10,7 +10,7 @@
     * { font-family: 'DM Sans', sans-serif; }
     h1 { font-family: 'Space Grotesk', sans-serif; }
     .glass { background: rgba(18, 20, 28, 0.92); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.06); }
-    .gradient-text { background: linear-gradient(135deg, #5eead4, #38bdf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .gradient-text { background: linear-gradient(135deg, #5eead4, #38bdf8); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
     .tab-btn { transition: all 0.3s ease; }
     .tab-btn.active { background: #6366f1; color: white; box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3); }
     .input-field { transition: all 0.3s ease; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); }
@@ -292,6 +292,8 @@
       alertBox.className = 'p-3 rounded-xl text-sm font-medium mb-5 bg-red-500/15 text-red-400 border border-red-500/20';
       if (loginError === 'account_offline') {
         alertBox.textContent = 'Taarifa: Akaunti imeondolewa au haipo. Tafadhali ingia tena.';
+      } else if (loginError === 'db') {
+        alertBox.textContent = 'Database ya mfumo haipatikani kwa sasa. Hakikisha MongoDB Atlas inaruhusu muunganisho kutoka Vercel, kisha jaribu tena.';
       } else {
         alertBox.textContent = '❌ Username au password sio sahihi. Jaribu tena.';
       }
