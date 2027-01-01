@@ -31,10 +31,11 @@ module.exports = function(passport) {
         }
 
         // Find user by username or email
+        const loginIdentifier = String(username || '').trim().toLowerCase();
         const user = await User.findOne({
           $or: [
-            { username: username.toLowerCase() },
-            { email: username.toLowerCase() }
+            { username: loginIdentifier },
+            { email: loginIdentifier }
           ]
         });
 
@@ -65,8 +66,10 @@ module.exports = function(passport) {
 
         return done(null, user);
       } catch (err) {
-        console.error('❌ Local login strategy failed:', err.message);
-        if (err.name === 'MongoNetworkError' || err.name === 'MongoServerSelectionError') {
+        const errorType = String(err?.name || 'Error');
+        const errorCode = err?.code ? `:${err.code}` : '';
+        console.error(`❌ Local login strategy failed: ${errorType}${errorCode}`);
+        if (/mongo|mongoose|network|timeout/i.test(errorType)) {
           return done(null, false, { message: '❌ Database haipatikani kwa sasa. Jaribu tena baada ya muda.' });
         }
         return done(null, false, { message: '❌ Login haikukamilika. Jaribu tena.' });

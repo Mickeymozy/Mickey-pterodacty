@@ -1,13 +1,18 @@
-const mongoose = require('mongoose');
+const connectDB = require('../config/database');
+const { getDatabaseStatus } = connectDB;
 
-module.exports = function statusHandler(req, res) {
+module.exports = async function statusHandler(req, res) {
+  await connectDB();
+  const database = getDatabaseStatus();
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).json({
-    success: true,
-    status: 'ok',
+    success: database.ready,
+    status: database.ready ? 'ok' : 'degraded',
     runtime: 'vercel',
     nodeEnv: process.env.NODE_ENV || 'development',
-    databaseConfigured: /^mongodb(?:\+srv)?:\/\//i.test(process.env.MONGODB_URI || ''),
-    databaseReady: mongoose.connection.readyState === 1
+    databaseConfigured: database.configured,
+    databaseReady: database.ready,
+    databaseState: database.connectionState,
+    databaseError: database.lastError
   });
 };
