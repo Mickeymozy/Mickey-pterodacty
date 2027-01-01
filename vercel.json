@@ -1,14 +1,11 @@
 {
   "version": 2,
-  "rewrites": [
-    {
-      "source": "/",
-      "destination": "/login.html"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/api/index.js"
-    }
+  "routes": [
+    { "handle": "filesystem" },
+    { "src": "^/$", "dest": "/login.html" },
+    { "src": "^/api/status$", "dest": "/api/index.js" },
+    { "src": "/api/health", "dest": "/api/index.js" },
+    { "src": "/(.*)", "dest": "/api/index.js" }
   ],
   "crons": [
     {

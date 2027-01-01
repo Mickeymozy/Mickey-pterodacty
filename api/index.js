@@ -14,7 +14,8 @@ module.exports = function vercelHandler(req, res, next) {
     return res.status(500).json({
       success: false,
       message: 'Server module failed to start.',
-      error: process.env.NODE_ENV === 'production' ? 'Check Vercel runtime logs.' : (startupError?.message || 'Unknown startup error')
+      error: (startupError?.message || 'Unknown startup error'),
+      stack: startupError?.stack || null
     });
   }
   return app(req, res, next);
