@@ -27,6 +27,33 @@ const { sendDueScheduledSms, startScheduledSmsAutomation } = require('./services
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+async function requireDatabaseForAuth(req, res, next) {
+  const mongoUri = process.env.MONGODB_URI || '';
+  if (!/^mongodb(?:\+srv)?:\/\//i.test(mongoUri)) {
+    if (req.path.startsWith('/api/')) {
+      return res.status(503).json({ success: false, message: 'Database configuration is missing.' });
+    }
+    req.flash?.('error_msg', '❌ Database haijasanidiwa. Wasiliana na msimamizi.');
+    return res.redirect('/login.html?tab=login&error=db');
+  }
+
+  try {
+    await connectDB();
+  } catch (error) {
+    console.error('Auth database readiness failed:', error.message);
+  }
+
+  if (mongoose.connection.readyState !== 1) {
+    if (req.path.startsWith('/api/')) {
+      return res.status(503).json({ success: false, message: 'Database is unavailable. Try again shortly.' });
+    }
+    req.flash?.('error_msg', '❌ Database haipatikani kwa sasa. Jaribu tena baada ya muda mfupi.');
+    return res.redirect('/login.html?tab=login&error=db');
+  }
+
+  next();
+}
+
 // ============================================
 // 1. CONNECT TO DATABASE (non-fatal for serverless)
 // ============================================
@@ -146,6 +173,7 @@ app.use((req, res, next) => {
 // ============================================
 // 4. ROUTES
 // ============================================
+app.use(['/auth', '/login', '/login.html', '/api/auth'], requireDatabaseForAuth);
 app.use('/', authRoutes);
 app.use('/', apiRoutes);
 app.use('/api', packagesRouter);

@@ -13,7 +13,17 @@ const { isIP } = require('net');
 const { normalizePhone, buildLoginMessage, sendTextMessage } = require('../services/smsService');
 const { generateResetToken, createAttemptLimiter } = require('../utils/resetToken');
 
-const asyncHandler = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+const asyncHandler = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch((error) => {
+  const isDatabaseError = ['MongoNetworkError', 'MongoServerSelectionError', 'MongoTimeoutError', 'MongooseError'].includes(error?.name)
+    || /mongoose|mongo|database|timed out|topology/i.test(error?.message || '');
+  if (isDatabaseError) {
+    console.error('❌ Auth database operation failed:', error.message);
+    req.flash('error_msg', '❌ Database haipatikani kwa sasa. Jaribu tena baada ya muda mfupi.');
+    const tab = req.path.includes('register') ? 'register' : req.path.includes('reset') ? 'reset' : 'login';
+    return res.redirect(`/login.html?tab=${tab}&error=db`);
+  }
+  next(error);
+});
 const callbackHandler = (handler, onError) => (...args) => Promise.resolve(handler(...args)).catch(onError);
 const allowPasswordResetAttempt = createAttemptLimiter(10, 15 * 60 * 1000);
 
@@ -559,7 +569,11 @@ router.get('/auth/github/callback', async (req, res, next) => {
     });
 
     req.logIn(user, async (loginErr) => {
-      if (loginErr) return next(loginErr);
+      if (loginErr) {
+        console.error('❌ GitHub session error:', loginErr.message);
+        req.flash('error_msg', '❌ GitHub session haikusanidiwa. Jaribu tena.');
+        return res.redirect('/login.html?tab=login&error=1');
+      }
       user.lastLogin = new Date();
       await user.save();
       res.redirect('/dashboard.html');
@@ -571,9 +585,13 @@ router.get('/auth/github/callback', async (req, res, next) => {
   }
 });
 
-router.get('/logout', (req, res, next) => {
+router.get('/logout', (req, res) => {
   req.logout((err) => {
-    if (err) return next(err);
+    if (err) {
+      console.error('❌ Logout error:', err.message);
+      req.flash('error_msg', '❌ Imeshindikana kuondoka kikamilifu.');
+      return res.redirect('/login.html?error=1');
+    }
     req.flash('success_msg', '✅ Umetoka kikamilifu.');
     res.redirect('/login.html');
   });

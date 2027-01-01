@@ -66,7 +66,10 @@ module.exports = function(passport) {
         return done(null, user);
       } catch (err) {
         console.error('❌ Local login strategy failed:', err.message);
-        return done(null, false, { message: '❌ Huduma ya login haipatikani kwa sasa. Jaribu tena.' });
+        if (err.name === 'MongoNetworkError' || err.name === 'MongoServerSelectionError') {
+          return done(null, false, { message: '❌ Database haipatikani kwa sasa. Jaribu tena baada ya muda.' });
+        }
+        return done(null, false, { message: '❌ Login haikukamilika. Jaribu tena.' });
       }
     }
   ));

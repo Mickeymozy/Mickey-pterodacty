@@ -9,14 +9,6 @@
   ],
   "rewrites": [
     {
-      "source": "/api/status",
-      "destination": "/api/status.js"
-    },
-    {
-      "source": "/api/health",
-      "destination": "/api/status.js"
-    },
-    {
       "source": "/(.*)",
       "destination": "/api/index.js"
     }
