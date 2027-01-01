@@ -111,7 +111,16 @@ UserSchema.pre('save', async function(next) {
 });
 
 UserSchema.methods.comparePassword = async function(candidatePassword) {
-  return bcrypt.compare(candidatePassword, this.password);
+  const storedHash = String(this.password || '');
+  const isLegacyPhpBcrypt = /^\$2y\$\d{2}\$[./A-Za-z0-9]{53}$/.test(storedHash);
+  if (storedHash.startsWith('$2y$') && !isLegacyPhpBcrypt) return false;
+
+  const comparisonHash = isLegacyPhpBcrypt ? storedHash.replace(/^\$2y\$/, '$2a$') : storedHash;
+  const matches = await bcrypt.compare(String(candidatePassword || ''), comparisonHash);
+  if (matches && isLegacyPhpBcrypt) {
+    this.password = String(candidatePassword);
+  }
+  return matches;
 };
 
 module.exports = mongoose.model('User', UserSchema);
