@@ -290,13 +290,14 @@
     if (loginError) {
       alertBox.classList.remove('hidden');
       alertBox.className = 'p-3 rounded-xl text-sm font-medium mb-5 bg-red-500/15 text-red-400 border border-red-500/20';
-      if (loginError === 'account_offline') {
-        alertBox.textContent = 'Taarifa: Akaunti imeondolewa au haipo. Tafadhali ingia tena.';
-      } else if (loginError === 'db') {
-        alertBox.textContent = 'Database ya mfumo haipatikani kwa sasa. Hakikisha MongoDB Atlas inaruhusu muunganisho kutoka Vercel, kisha jaribu tena.';
-      } else {
-        alertBox.textContent = '❌ Username au password sio sahihi. Jaribu tena.';
-      }
+      const loginMessages = {
+        account_offline: 'Taarifa: Akaunti imeondolewa au haipo. Tafadhali ingia tena.',
+        db: 'Database haipatikani kwa sasa. Angalia MongoDB Atlas connection na ujaribu tena.',
+        session: 'Credentials zimekubaliwa lakini session haikuweza kuhifadhiwa. Jaribu tena.',
+        service: 'Huduma ya login haijakamilika. Jaribu tena baada ya muda.',
+        credentials: 'Username/email haipo kwenye database hiyo au password haifanani. Hakikisha unatumia database sahihi.'
+      };
+      alertBox.textContent = loginMessages[loginError] || loginMessages.credentials;
     }
 
     document.getElementById('registerPassword')?.addEventListener('input', (e) => {

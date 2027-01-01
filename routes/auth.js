@@ -191,7 +191,7 @@ router.post('/auth/login', (req, res, next) => {
     if (err) {
       console.error('❌ Login error:', err);
       req.flash('error_msg', '❌ Huduma ya login haipatikani kwa sasa. Jaribu tena.');
-      return res.redirect('/login.html?error=1');
+      return res.redirect('/login.html?error=service');
     }
 
     if (!user) {
@@ -213,14 +213,15 @@ router.post('/auth/login', (req, res, next) => {
       const returnToMatch = requestedReturnTo.match(/^\/api\/bot-scripts\/[a-f\d]{24}\/download$/i);
       const returnToQuery = returnToMatch ? `&returnTo=${encodeURIComponent(returnToMatch[0])}` : '';
       req.flash('error_msg', info?.message || '❌ Login failed.');
-      return res.redirect(`/login.html?error=1${returnToQuery}`);
+      const errorType = /database|mongo|network|timeout/i.test(info?.message || '') ? 'db' : 'credentials';
+      return res.redirect(`/login.html?error=${errorType}${returnToQuery}`);
     }
 
     req.logIn(user, callbackHandler(async (loginErr) => {
       if (loginErr) {
         console.error('❌ Session error:', loginErr);
         req.flash('error_msg', '❌ Huduma ya session haipatikani kwa sasa. Jaribu tena.');
-        return res.redirect('/login.html?error=1');
+        return res.redirect('/login.html?error=session');
       }
 
       user.lastLogin = new Date();
