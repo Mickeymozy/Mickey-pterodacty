@@ -1,11 +1,25 @@
 {
-  "version": 2,
-  "routes": [
-    { "handle": "filesystem" },
-    { "src": "^/$", "dest": "/login.html" },
-    { "src": "^/api/status$", "dest": "/api/index.js" },
-    { "src": "/api/health", "dest": "/api/index.js" },
-    { "src": "/(.*)", "dest": "/api/index.js" }
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/login.html",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/status",
+      "destination": "/api/status.js"
+    },
+    {
+      "source": "/api/health",
+      "destination": "/api/status.js"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/api/index.js"
+    }
   ],
   "crons": [
     {

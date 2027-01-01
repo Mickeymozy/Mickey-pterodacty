@@ -27,7 +27,7 @@ async function resolveScheduledRecipients(scheduledSms) {
     phoneNumbers.push(...users.map((user) => user.phone || paymentPhones.get(String(user._id))).filter(Boolean));
   } else {
     const emails = scheduledSms.recipients.filter((recipient) => recipient.includes('@'));
-    phoneNumbers.push(...scheduledSms.recipients.filter((recipient) => !recipient.includes('@'));
+    phoneNumbers.push(...scheduledSms.recipients.filter((recipient) => !recipient.includes('@')));
     const users = emails.length
       ? await User.find({ email: { $in: emails } }).select('_id email phone').lean()
       : [];
