@@ -128,6 +128,8 @@ app.use((req, res, next) => {
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+app.use(['/auth', '/login', '/login.html', '/api'], requireDatabaseForAuth);
+
 let sessionStore = null;
 const mongoUri = process.env.MONGODB_URI || '';
 const hasValidMongoUri = /^mongodb(?:\+srv)?:\/\//i.test(mongoUri);
@@ -205,7 +207,6 @@ app.use((req, res, next) => {
 // ============================================
 // 4. ROUTES
 // ============================================
-app.use(['/auth', '/login', '/login.html', '/api/auth'], requireDatabaseForAuth);
 app.use('/', authRoutes);
 app.use('/', apiRoutes);
 app.use('/api', packagesRouter);
