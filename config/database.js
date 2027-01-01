@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+let connectionPromise = null;
 
 const connectDB = async () => {
   if (!/^mongodb(?:\+srv)?:\/\//i.test(process.env.MONGODB_URI || '')) {
@@ -6,11 +7,15 @@ const connectDB = async () => {
     return null;
   }
 
-  if (mongoose.connection.readyState >= 1) {
+  if (mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }
+  if (mongoose.connection.readyState === 2) {
+    return mongoose.connection.asPromise();
+  }
+  if (connectionPromise) return connectionPromise;
 
-  try {
+  connectionPromise = (async () => {
     const conn = await mongoose.connect(process.env.MONGODB_URI, {
       serverSelectionTimeoutMS: 5000
     });
@@ -42,9 +47,15 @@ const connectDB = async () => {
     }
 
     return conn;
+  })();
+
+  try {
+    return await connectionPromise;
   } catch (err) {
     console.error(`❌ MongoDB Error: ${err.message}`);
     return null;
+  } finally {
+    connectionPromise = null;
   }
 };
 

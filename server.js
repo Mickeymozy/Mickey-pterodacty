@@ -28,9 +28,10 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 async function requireDatabaseForAuth(req, res, next) {
+  const isApiRequest = String(req.originalUrl || req.url || '').startsWith('/api/');
   const mongoUri = process.env.MONGODB_URI || '';
   if (!/^mongodb(?:\+srv)?:\/\//i.test(mongoUri)) {
-    if (req.path.startsWith('/api/')) {
+    if (isApiRequest) {
       return res.status(503).json({ success: false, message: 'Database configuration is missing.' });
     }
     req.flash?.('error_msg', '❌ Database haijasanidiwa. Wasiliana na msimamizi.');
@@ -44,7 +45,7 @@ async function requireDatabaseForAuth(req, res, next) {
   }
 
   if (mongoose.connection.readyState !== 1) {
-    if (req.path.startsWith('/api/')) {
+    if (isApiRequest) {
       return res.status(503).json({ success: false, message: 'Database is unavailable. Try again shortly.' });
     }
     req.flash?.('error_msg', '❌ Database haipatikani kwa sasa. Jaribu tena baada ya muda mfupi.');
@@ -130,13 +131,14 @@ app.use(express.urlencoded({ extended: true }));
 let sessionStore = null;
 const mongoUri = process.env.MONGODB_URI || '';
 const hasValidMongoUri = /^mongodb(?:\+srv)?:\/\//i.test(mongoUri);
-if (hasValidMongoUri && !process.env.VERCEL) {
+if (hasValidMongoUri) {
   try {
     sessionStore = MongoStore.create({
       mongoUrl: mongoUri,
       collectionName: 'sessions',
       ttl: 24 * 60 * 60,
-      autoRemove: 'native'
+      autoRemove: 'native',
+      touchAfter: 24 * 60 * 60
     });
   } catch (error) {
     console.error('❌ Mongo session store could not be created:', error.message);
@@ -155,13 +157,14 @@ if (isProduction && !process.env.SESSION_SECRET) {
 
 app.use(session({
   secret: sessionSecret,
-  resave: true, // Imewekwa true ili kuzuia session kufutika mapema kwenye baadhi ya hosting
+  resave: false,
   saveUninitialized: false,
+  rolling: true,
   store: sessionStore || undefined,
   cookie: {
     secure: isProduction, // Itakuwa true kama ipo production na inatumia HTTPS
     httpOnly: true,
-    sameSite: isProduction ? 'none' : 'lax', // 'none' inasaidia kama unavuka subdomains
+    sameSite: 'lax',
     maxAge: 24 * 60 * 60 * 1000 // Saa 24
   }
 }));
