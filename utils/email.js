@@ -1,18 +1,77 @@
 const nodemailer = require('nodemailer');
 
-const SMTP_HOST = process.env.SMTP_HOST;
-const SMTP_PORT = Number(process.env.SMTP_PORT || 587);
-const SMTP_SECURE = process.env.SMTP_SECURE === undefined
-  ? SMTP_PORT === 465
-  : process.env.SMTP_SECURE !== 'false';
-const SMTP_USER = process.env.SMTP_USER;
-const SMTP_PASS = process.env.SMTP_PASS;
-const SMTP_FROM = process.env.SMTP_FROM || SMTP_USER;
-const SMTP_FROM_NAME = process.env.SMTP_FROM_NAME || 'LeoNodes';
-const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const APP_URL = (process.env.APP_URL || 'https://leonodes.xyz').replace(/\/$/, '');
-const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || SMTP_FROM;
-const BRAND_COLOR = process.env.EMAIL_BRAND_COLOR || '#0f766e';
+function inferSmtpProvider(email) {
+  const domain = String(email || '').split('@')[1]?.toLowerCase();
+  if (['gmail.com', 'googlemail.com'].includes(domain)) return { host: 'smtp.gmail.com', port: 587 };
+  if (['outlook.com', 'hotmail.com', 'live.com'].includes(domain)) return { host: 'smtp-mail.outlook.com', port: 587 };
+  if (domain === 'office365.com') return { host: 'smtp.office365.com', port: 587 };
+  if (domain === 'yahoo.com' || domain?.endsWith('.yahoo.com')) return { host: 'smtp.mail.yahoo.com', port: 465 };
+  if (domain === 'zoho.com' || domain?.endsWith('.zoho.com')) return { host: 'smtp.zoho.com', port: 465 };
+  if (domain === 'icloud.com' || domain === 'me.com') return { host: 'smtp.mail.me.com', port: 587 };
+  return { host: '', port: 587 };
+}
+
+function resolveEmailConfig(env = {}) {
+  const inferred = inferSmtpProvider(env.SMTP_USER);
+    const smtpUrl = String(env.SMTP_URL || '').trim();
+    let smtpUrlDefaults = {};
+    if (smtpUrl) {
+      try {
+        const parsedUrl = new URL(smtpUrl);
+        smtpUrlDefaults = {
+          host: parsedUrl.hostname,
+          port: Number(parsedUrl.port) || (parsedUrl.protocol === 'smtps:' ? 465 : 587),
+          secure: parsedUrl.protocol === 'smtps:',
+          user: decodeURIComponent(parsedUrl.username || '')
+        };
+      } catch (error) {
+        smtpUrlDefaults = {};
+      }
+    }
+    const smtpHost = String(env.SMTP_HOST || smtpUrlDefaults.host || inferred.host).trim();
+    const smtpPortValue = Number(env.SMTP_PORT || smtpUrlDefaults.port || inferred.port);
+    const smtpPort = Number.isInteger(smtpPortValue) && smtpPortValue > 0 ? smtpPortValue : 587;
+  const secureValue = String(env.SMTP_SECURE || '').trim().toLowerCase();
+    const smtpSecure = secureValue ? ['true', '1', 'yes'].includes(secureValue) : (smtpUrl ? Boolean(smtpUrlDefaults.secure) : smtpPort === 465);
+    const smtpUser = String(env.SMTP_USER || smtpUrlDefaults.user || '').trim();
+  const smtpPass = String(env.SMTP_PASS || '');
+  const smtpFrom = String(env.SMTP_FROM || smtpUser).trim();
+  const resendFrom = String(env.RESEND_FROM || smtpFrom).trim();
+  const appUrl = String(env.APP_URL || (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : 'https://mickey-pterodacty.vercel.app')).replace(/\/$/, '');
+
+  return {
+    smtpUrl,
+    smtpHost,
+    smtpPort,
+    smtpSecure,
+    smtpUser,
+    smtpPass,
+    smtpFrom,
+    resendFrom,
+    smtpFromName: String(env.SMTP_FROM_NAME || 'MickeyPanel').trim(),
+    resendApiKey: String(env.RESEND_API_KEY || '').trim(),
+    appUrl,
+    supportEmail: String(env.SUPPORT_EMAIL || smtpFrom).trim(),
+    brandColor: String(env.EMAIL_BRAND_COLOR || '#0f766e').trim()
+  };
+}
+
+const emailConfig = resolveEmailConfig(process.env);
+const {
+  smtpUrl: SMTP_URL,
+  smtpHost: SMTP_HOST,
+  smtpPort: SMTP_PORT,
+  smtpSecure: SMTP_SECURE,
+  smtpUser: SMTP_USER,
+  smtpPass: SMTP_PASS,
+  smtpFrom: SMTP_FROM,
+  smtpFromName: SMTP_FROM_NAME,
+  resendFrom: RESEND_FROM,
+  resendApiKey: RESEND_API_KEY,
+  appUrl: APP_URL,
+  supportEmail: SUPPORT_EMAIL,
+  brandColor: BRAND_COLOR
+} = emailConfig;
 
 let transporter = null;
 
@@ -88,28 +147,32 @@ function wrapEmailHtml({ subject, html, text }) {
 </html>`;
 }
 
-if (!RESEND_API_KEY && SMTP_HOST && SMTP_USER && SMTP_PASS) {
-  transporter = nodemailer.createTransport({
-    host: SMTP_HOST,
-    port: SMTP_PORT,
-    secure: SMTP_SECURE,
-    requireTLS: SMTP_PORT === 587,
+if (!RESEND_API_KEY && (SMTP_URL || SMTP_HOST && SMTP_USER && SMTP_PASS)) {
+  const transportOptions = {
     connectionTimeout: 10000,
     greetingTimeout: 10000,
-    socketTimeout: 10000,
-    auth: {
-      user: SMTP_USER,
-      pass: SMTP_PASS
-    },
-    pool: true,
+    socketTimeout: 20000,
+    pool: !process.env.VERCEL,
     maxConnections: 3
-  });
-
-  transporter.verify().then(() => {
-    console.log('✅ SMTP transport is ready.');
-  }).catch((err) => {
-    console.warn('⚠️ SMTP transport verification failed:', err.message);
-  });
+  };
+  try {
+    transporter = SMTP_URL
+      ? nodemailer.createTransport(SMTP_URL, transportOptions)
+      : nodemailer.createTransport({
+          ...transportOptions,
+          host: SMTP_HOST,
+          port: SMTP_PORT,
+          secure: SMTP_SECURE,
+          requireTLS: SMTP_PORT === 587 && !SMTP_SECURE,
+          auth: { user: SMTP_USER, pass: SMTP_PASS }
+        });
+    console.log(`✅ SMTP transport configured for ${SMTP_HOST || 'SMTP_URL'}:${SMTP_PORT}.`);
+  } catch (err) {
+    transporter = null;
+    console.error('❌ SMTP configuration is invalid:', err.message);
+  }
+} else if (RESEND_API_KEY && !RESEND_FROM) {
+  console.warn('⚠️ Resend is configured but SMTP_FROM or RESEND_FROM is missing. Set a verified sender address.');
 } else if (!RESEND_API_KEY) {
   console.warn('⚠️ SMTP is not configured. Email delivery is disabled.');
 }
@@ -124,6 +187,12 @@ async function sendEmail({ to, subject, html, text, bcc, throwOnError = false })
   const plainText = text || htmlToText(html);
 
   if (RESEND_API_KEY) {
+    if (!RESEND_FROM) {
+      const reason = 'Resend requires SMTP_FROM or RESEND_FROM to be a verified sender address.';
+      console.error('❌', reason);
+      if (throwOnError) throw new Error(reason);
+      return false;
+    }
     try {
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -132,7 +201,7 @@ async function sendEmail({ to, subject, html, text, bcc, throwOnError = false })
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          from: `${SMTP_FROM_NAME} <${SMTP_FROM}>`,
+          from: `${SMTP_FROM_NAME} <${RESEND_FROM}>`,
           to: String(to).split(',').map((address) => address.trim()),
           ...(bcc ? { bcc: String(bcc).split(',').map((address) => address.trim()) } : {}),
           subject,
@@ -193,3 +262,4 @@ async function sendEmail({ to, subject, html, text, bcc, throwOnError = false })
 
 module.exports = sendEmail;
 module.exports.escapeHtml = escapeHtml;
+module.exports.resolveEmailConfig = resolveEmailConfig;

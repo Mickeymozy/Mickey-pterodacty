@@ -626,6 +626,12 @@ router.get('/admin/stats', requireAuth, requireAdmin, async (req, res) => {
     const packageRevenueTzs = report.packageRevenue?.[0]?.total || 0;
     const monthlyRevenueTzs = report.monthlyRevenue?.[0]?.total || 0;
     const coinTopups = report.coinTopups?.[0] || {};
+    const emailConfig = sendEmail.resolveEmailConfig(process.env);
+    const smtpConfigured = Boolean(
+      (emailConfig.resendApiKey && emailConfig.resendFrom)
+      || emailConfig.smtpUrl
+      || (emailConfig.smtpHost && emailConfig.smtpUser && emailConfig.smtpPass)
+    );
 
     res.json({
       success: true,
@@ -639,7 +645,7 @@ router.get('/admin/stats', requireAuth, requireAdmin, async (req, res) => {
         packageRevenueTzs,
         totalRevenueFromCoinsTzs: coinTopups.revenueTzs || 0,
         monthlyRevenueTzs,
-        smtpConfigured: Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)
+        smtpConfigured
       }
     });
   } catch (error) {
