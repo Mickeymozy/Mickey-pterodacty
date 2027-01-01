@@ -180,7 +180,8 @@ router.post('/auth/login', (req, res, next) => {
   passport.authenticate('local', callbackHandler(async (err, user, info) => {
     if (err) {
       console.error('❌ Login error:', err);
-      return next(err);
+      req.flash('error_msg', '❌ Huduma ya login haipatikani kwa sasa. Jaribu tena.');
+      return res.redirect('/login.html?error=1');
     }
 
     if (!user) {
@@ -208,7 +209,8 @@ router.post('/auth/login', (req, res, next) => {
     req.logIn(user, callbackHandler(async (loginErr) => {
       if (loginErr) {
         console.error('❌ Session error:', loginErr);
-        return next(loginErr);
+        req.flash('error_msg', '❌ Huduma ya session haipatikani kwa sasa. Jaribu tena.');
+        return res.redirect('/login.html?error=1');
       }
 
       user.lastLogin = new Date();

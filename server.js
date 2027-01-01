@@ -5,6 +5,7 @@ const session = require('express-session');
 const passport = require('passport');
 const flash = require('connect-flash');
 const MongoStore = require('connect-mongo');
+const mongoose = require('mongoose');
 const path = require('path');
 
 // Import modules
@@ -53,7 +54,8 @@ app.get(['/api/status', '/api/health'], (req, res) => {
   res.json({
     success: true,
     status: 'ok',
-    databaseConfigured: Boolean(process.env.MONGODB_URI),
+    databaseConfigured: /^mongodb(?:\+srv)?:\/\//i.test(process.env.MONGODB_URI || ''),
+    databaseReady: mongoose.connection.readyState === 1,
     environment: process.env.NODE_ENV || 'development'
   });
 });

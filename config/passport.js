@@ -1,5 +1,6 @@
 const passport = require('passport');
 const LocalStrategy = require('passport-local').Strategy;
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const { isAdminUser } = require('../middleware/auth');
 
@@ -25,6 +26,10 @@ module.exports = function(passport) {
     { usernameField: 'username' },
     async (username, password, done) => {
       try {
+        if (mongoose.connection.readyState !== 1) {
+          return done(null, false, { message: '❌ Huduma ya database haijapatikana kwa sasa. Jaribu tena baada ya muda.' });
+        }
+
         // Find user by username or email
         const user = await User.findOne({
           $or: [
@@ -60,7 +65,8 @@ module.exports = function(passport) {
 
         return done(null, user);
       } catch (err) {
-        return done(err);
+        console.error('❌ Local login strategy failed:', err.message);
+        return done(null, false, { message: '❌ Huduma ya login haipatikani kwa sasa. Jaribu tena.' });
       }
     }
   ));
