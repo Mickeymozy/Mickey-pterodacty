@@ -1,17 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "redirects": [
+  "routes": [
     {
-      "source": "/",
-      "destination": "/login.html",
-      "permanent": false
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/api/index.js"
-    }
+      "src": "^/login\\.html$",
+      "methods": ["POST"],
+      "dest": "/api/post-login.js"
+    },
+    { "handle": "filesystem" },
+    { "src": "^/$", "dest": "/api/index.js" },
+    { "src": "/(.*)", "dest": "/api/index.js" }
   ],
   "crons": [
     {

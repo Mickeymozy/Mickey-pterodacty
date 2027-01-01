@@ -98,6 +98,16 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use((req, res, next) => {
+  if (req.method !== 'POST') return next();
+  const redirect = res.redirect.bind(res);
+  res.redirect = (statusOrPath, path) => {
+    const target = typeof statusOrPath === 'number' ? path : statusOrPath;
+    return redirect(303, target);
+  };
+  next();
+});
+
 const requestBuckets = new Map();
 app.use((req, res, next) => {
   if (!(/^\/auth\//.test(req.path) || /^\/api\/payment\//.test(req.path))) return next();
@@ -228,6 +238,10 @@ app.get('/admin', requireAuth, requireAdmin, (req, res) => {
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
+
+app.post('/login.html', (req, res) => {
+  res.redirect(303, '/login.html?error=1');
+});
 
 // ============================================
 // 5. ERROR HANDLER

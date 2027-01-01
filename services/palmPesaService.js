@@ -41,7 +41,7 @@ class PalmPesaService {
     if (parts.length >= 2) {
       return { firstName: parts[0], lastName: parts.slice(1).join(' ') };
     }
-    return { firstName: cleanName, lastName: 'Customer' };
+    return { firstName: cleanName, lastName: 'Customer' }
   }
 
   isValidEmail(email) {
